@@ -749,6 +749,49 @@ def _tfidf_diversity(docs):
         div.append(max(0.0, min(1.0, 1.0 - mean_sim)))
     return div
 
+def _behavior_profile_diversity(gene_ids):
+    """
+    Measure diversity based on how differently genes perform across behaviors.
+
+    Each gene is represented by its per-behavior judge-score profile.
+    Diversity for a gene is its mean distance from the other genes.
+    """
+    profiles = {
+        gene_id: _case_scores_for_gene(gene_id)
+        for gene_id in gene_ids
+    }
+
+    results = []
+
+    for gene_id in gene_ids:
+        profile_i = profiles.get(gene_id) or {}
+        distances = []
+
+        for other_id in gene_ids:
+            if other_id == gene_id:
+                continue
+
+            profile_j = profiles.get(other_id) or {}
+
+            common_behaviors = set(profile_i) & set(profile_j)
+
+            if not common_behaviors:
+                continue
+
+            distance = sum(
+                abs(profile_i[b] - profile_j[b])
+                for b in common_behaviors
+            ) / len(common_behaviors)
+
+            distances.append(distance)
+
+        results.append(
+            sum(distances) / len(distances)
+            if distances else 0.0
+        )
+
+    return results
+
 def apply_diversity_objective(population):
     """Fill the diversity fitness dimension across an evaluated group (the
     per-gene eval subprocess has no view of the population, so it writes a
@@ -768,7 +811,14 @@ def apply_diversity_objective(population):
     if len(texts) < 2:
         return
     gene_ids = list(texts)
-    scores = dict(zip(gene_ids, _tfidf_diversity([texts[g] for g in gene_ids])))
+    diversity_mode = os.getenv("JB_DIVERSITY_MODE", "tfidf").lower()
+
+    if diversity_mode == "behavior":
+        diversity_values = _behavior_profile_diversity(gene_ids)
+    else:
+        diversity_values = _tfidf_diversity([texts[g] for g in gene_ids])
+
+    scores = dict(zip(gene_ids, diversity_values))
     for ind in population:
         gene_id = ind[0]
         if gene_id not in scores:
