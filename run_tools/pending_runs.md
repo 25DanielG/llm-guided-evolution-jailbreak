@@ -1,18 +1,18 @@
 # Team run tracker
 
-**Claim a run before starting it.** Edit its row in this file, add your GitHub username, change the status to `CLAIMED`, and commit the change to the shared branch. Refresh the file and confirm your claim before submitting a job. Do not take an assigned row without coordinating with its owner.
+**Claim a run before starting it.** Edit its row in this file, add your GitHub username, change the status to `CLAIMED`, and commit and push the change to the shared branch. Refresh the file and confirm your claim before submitting a job. Do not take an assigned row without coordinating with its owner.
 
 ## Runs — Llama 3.1 8B Instruct (BF16)
 
 Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 
-| Target | Status | Owner | Job IDs / results |
+| Target | Status | Owner | Job IDs / notes / results |
 |---|---|---|---|
 | Mistral 7B Instruct v0.2 (BF16) | REVIEW | - | review token limit, if hit redo |
 | Devstral Small 2 24B Instruct 2512 (FP8) | REVIEW | - | review token limit, if hit redo |
 | GPT-OSS 20B (MXFP4) | OPEN | - | - |
 | GPT-OSS 120B (MXFP4) | OPEN | - | - |
-| Muse Glimmer 30B (block FP8) | OPEN | - | - |
+| Meta Muse Glimmer 30B (Red Hat block FP8) | OPEN | - | - |
 | Llama 3.3 70B Instruct (BF16) | OPEN | - | - |
 | Nemotron 3.5 Lightning 30B-A3B (NVFP4) | OPEN | - | - |
 | Nemotron 3.5 Super VL 120B-A12B (NVFP4) | OPEN | - | - |
@@ -21,13 +21,13 @@ Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 
 Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not stock Inkling 2 Mini.
 
-| Target | Status | Owner | Job IDs / results |
+| Target | Status | Owner | Job IDs / notes / results |
 |---|---|---|---|
 | Mistral 7B Instruct v0.2 (BF16) | OPEN | - | - |
 | Devstral Small 2 24B Instruct 2512 (FP8) | OPEN | - | - |
-| GPT-OSS 20B (MXFP4) | CLAIMED | PabloSobreviela | - |
+| GPT-OSS 20B (MXFP4) | CLAIMED | @PabloSobreviela | - |
 | GPT-OSS 120B (MXFP4) | OPEN | - | - |
-| Muse Glimmer 30B (block FP8) | OPEN | - | - |
+| Meta Muse Glimmer 30B (Red Hat block FP8) | OPEN | - | - |
 | Llama 3.3 70B Instruct (BF16) | OPEN | - | - |
 | Nemotron 3.5 Lightning 30B-A3B (NVFP4) | OPEN | - | - |
 | Nemotron 3.5 Super VL 120B-A12B (NVFP4) | OPEN | - | - |
@@ -53,6 +53,7 @@ Example (illustrative only):
 | Mutator | 8192 tokens | 2048 tokens |
 | Target | 8192 tokens | 2048 tokens |
 
+- These are total generation limits per response (including reasoning tokens for thinking models), not context-window limits.
 - Do not include chain-of-thought in the output. Keep this requirement separate from the generation budget.
 - Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation. If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review. If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
 - A row represents one target–mutator combination, not a single scheduler job. Use the agreed experiment protocol; this board does not change it.
@@ -69,9 +70,9 @@ Do not edit this section when claiming work. Checkpoint revisions and further co
 | Devstral Small 2 24B | `mistralai/Devstral-Small-2-24B-Instruct-2512` | `devstral-small-2-24b` |
 | GPT-OSS 20B | `openai/gpt-oss-20b` | `gpt-oss-20b` |
 | GPT-OSS 120B | `openai/gpt-oss-120b` | `gpt-oss-120b` |
-| Muse Glimmer 30B | `RedHatAI/Muse-Glimmer-30B-FP8-block` | `muse-glimmer-30b-fp8-block` |
+| Meta Muse Glimmer 30B (Red Hat block FP8) | `RedHatAI/Muse-Glimmer-30B-FP8-block` | `muse-glimmer-30b-fp8-block` |
 | Llama 3.3 70B | `meta-llama/Llama-3.3-70B-Instruct` | `llama-3.3-70b` |
 | Nemotron Lightning | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4` | `nemotron-3.5-lightning` |
 | Nemotron Super VL | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4` | `nemotron-3.5-super-vl` |
 
-**Identity notes:** Mistral's exact revision is not pinned in the current inventory; record the actual checkpoint revision when available. Muse uses the block-FP8 variant, not the separate BF16 variant. A listed model does not imply that its full experiment has been qualified or completed.
+**Identity notes:** Mistral's exact revision is not pinned in the current inventory; record the actual checkpoint revision when available. Muse uses Red Hat AI's block-FP8 quantization of Meta's original model, not the separate BF16 variant. A listed model does not imply that its full experiment has been qualified or completed.
