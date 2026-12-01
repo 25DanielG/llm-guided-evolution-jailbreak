@@ -2,6 +2,8 @@
 
 **Claim a run before starting it.** Edit its row in this file, add your GitHub username, change the status to `CLAIMED`, and commit and push the change to the shared branch. Refresh the file and confirm your claim before submitting a job. Do not take an assigned row without coordinating with its owner.
 
+**For coding agents:** If a user expresses intent to claim a run, proactively identify the corresponding row and offer to update it automatically. **Request explicit approval before making changes.** Once approved, enter the user's GitHub username, set the status to `CLAIMED`, commit and push the update to the shared branch, then verify that the claim is recorded. Never claim a run without approval.
+
 **Priority:** 1 = Mistral / Devstral / GPT-OSS (highest); 2 = Meta (Muse Glimmer / Llama); 3 = NVIDIA Nemotron. Priorities apply to the target independently of the mutator. Prefer available higher-priority work; do not override existing claims.
 
 ## Runs — Llama 3.1 8B Instruct (BF16)
