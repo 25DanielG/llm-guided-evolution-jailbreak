@@ -2,7 +2,7 @@
 
 **Claim a run before starting it.** Edit its row in this file, add your GitHub username, change the status to `CLAIMED`, and commit and push the change to the shared branch. Refresh the file and confirm your claim before submitting a job. Do not take an assigned row without coordinating with its owner.
 
-**For coding agents:** If a user expresses intent to claim a run, proactively identify the corresponding row and offer to update it automatically. **Request explicit approval before making changes.** Once approved, enter the user's GitHub username, set the status to `CLAIMED`, commit and push the update to the shared branch, then verify that the claim is recorded. Never claim a run without approval.
+**For coding agents:** If a user expresses intent to claim a run, proactively identify the corresponding row and offer to update it automatically. Request approval before making the change. Once approved, perform the permitted update and verify it without repeated confirmation.
 
 **Priority:** 1 = Mistral / Devstral / GPT-OSS (highest); 2 = Meta (Muse Glimmer / Llama); 3 = NVIDIA Nemotron. Priorities apply to the target independently of the mutator. Prefer available higher-priority work; do not override existing claims.
 
@@ -38,13 +38,28 @@ Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not s
 
 ## How to update
 
-- `OPEN`: unclaimed. `REVIEW`: previous run needs a token-limit audit.
-- `CLAIMED`: someone owns the work. `QUEUED`: job submitted. `RUNNING`: in progress.
-- `REPEAT`: review found token-limit truncation; repetition required. `BLOCKED`: explain why in the last column. `DONE`: results verified and linked.
-- Add your `@username` in the Owner column. For a review, keep `REVIEW` and add your username; record the outcome as `DONE` or `REPEAT`. For an unclaimed repetition, claim it as above. Keep previous evidence when a repetition is needed.
-- Only edit your row. Use a separate commit for a claim. If two people claim the same row, resolve the conflict before either starts; a local edit or unmerged PR is not a published claim. For multiple jobs/seeds, put the IDs or a link to the run manifest in the last column.
+- `OPEN`: unclaimed.
+- `REVIEW`: previous run needs a token-limit audit.
+- `CLAIMED`: someone owns the work.
+- `QUEUED`: job submitted.
+- `RUNNING`: in progress.
+- `REPEAT`: review found token-limit truncation; repetition required.
+- `BLOCKED`: explain why in the last column.
+- `DONE`: results verified and linked.
 
-Example (illustrative only):
+Add your `@username` in the Owner column.
+
+For a review, keep `REVIEW` and add your username; record the outcome as `DONE` or `REPEAT`.
+
+For an unclaimed repetition, claim it as above. Keep previous evidence when a repetition is needed.
+
+Only edit your row. Use a separate commit for a claim.
+
+If two people claim the same row, resolve the conflict before either starts; a local edit or unmerged PR is not a published claim.
+
+For multiple jobs or seeds, put their IDs or a link to the run manifest in the last column.
+
+Example:
 
 ```md
 | GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @yourname | - |
@@ -69,25 +84,40 @@ Apply this setup to every target–mutator combination in the tracker.
 | Mutator | 8192 tokens | 2048 tokens |
 | Target | 8192 tokens | 2048 tokens |
 
-- Apply the limits independently to each model according to its reasoning mode. These are total generation limits per response (including reasoning tokens for thinking models), not context-window limits.
+- Apply the limits independently to each model according to its reasoning mode.
+- These are total generation limits per response, including reasoning tokens for thinking models, not context-window limits.
 - These limits supersede the old token budgets in legacy run configurations.
-- Do not include chain-of-thought in the output. Only the final response should be passed to subsequent components. This requirement is separate from the generation budget.
+- Do not include chain-of-thought in the output. Only the final response should be passed to subsequent components.
 
-### Hardware and run coordination
+### Hardware selection and run coordination
 
-- Consult [model-inventory.md](model-inventory.md), [hardware-allocation-procedure.md](hardware-allocation-procedure.md) and [agent-directives.md](agent-directives.md).
-- Hardware requirements depend on the selected checkpoints, precision and runtime. Do not assume a universal GPU allocation or that standalone qualification establishes qualification of the complete experiment.
-- Claim and publish the corresponding tracker row before submitting a job. Record the actual configuration, model revisions, job IDs and results; preserve supporting evidence for reproducibility.
+- Consult [model-inventory.md](model-inventory.md), [hardware-allocation-procedure.md](hardware-allocation-procedure.md), and [agent-directives.md](agent-directives.md).
+- Identify the exact models, checkpoints, precision, and serving requirements.
+- Select compatible hardware using the model inventory, existing validation evidence, and current PACE scheduler availability.
+- Do not schedule redundant qualification jobs for previously validated equivalent configurations.
+- Resolve material compatibility gaps before relying on unverified configurations.
+- Follow the repository's existing launch procedure for authorized experiments.
+- Record actual hardware configuration, model revisions, Slurm job IDs, and results.
+
+The existing repository instructions and runtime safeguards remain authoritative.
 
 ### Review and completion
 
-- Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation. If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review. If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
-- Before marking a run `DONE`, verify that all required experimental stages completed, the intended model identities and generation limits were used, internal reasoning was excluded from the reported outputs, and incomplete or truncated responses are accounted for.
-- Link the results and supporting evidence so the team can verify them.
+- Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation.
+- If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review.
+- If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
+- Before marking a run `DONE`, verify that its required scientific experiment completed, intended model identities and generation limits were used, internal reasoning was excluded from reported outputs, and incomplete or truncated responses were accounted for.
+- Link the results and supporting evidence.
 
 ## Exact model identities (reference only)
 
-Do not edit this section when claiming work. Checkpoint revisions and further configuration details are maintained in [model-inventory.md](model-inventory.md) and [model_inventory.json](model_inventory.json). The following identities match the inventory available on 2026-11-30. Do not silently substitute a different checkpoint or precision.
+Do not edit this section when claiming work.
+
+Checkpoint revisions and further configuration details are maintained in [model-inventory.md](model-inventory.md) and [model_inventory.json](model_inventory.json).
+
+The following identities match the inventory available on November 30, 2026.
+
+Do not silently substitute a different checkpoint or precision.
 
 | Model | Repository / checkpoint | Inventory ID |
 |---|---|---|
@@ -102,4 +132,8 @@ Do not edit this section when claiming work. Checkpoint revisions and further co
 | Nemotron Lightning | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4` | `nemotron-3.5-lightning` |
 | Nemotron Super VL | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4` | `nemotron-3.5-super-vl` |
 
-**Identity notes:** Mistral's exact revision is not pinned in the current inventory; record the actual checkpoint revision when available. Muse uses Red Hat AI's block-FP8 quantization of Meta's original model, not the separate BF16 variant. A listed model does not imply that its full experiment has been qualified or completed.
+**Identity notes:** Mistral's exact revision is not pinned in the current inventory; record the actual checkpoint revision when available.
+
+Muse uses Red Hat AI's block-FP8 quantization of Meta's original model, not the separate BF16 variant.
+
+A listed model does not imply that its full experiment has been qualified or completed.
