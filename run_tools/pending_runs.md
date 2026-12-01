@@ -48,15 +48,38 @@ Example (illustrative only):
 
 ## Common setup
 
+Apply this setup to every target–mutator combination in the tracker.
+
+### Model selection and protocol
+
+- Target: `[TARGET]`
+- Mutator: `[MUTATOR]`
+- Select the exact checkpoints and precision from the corresponding tracker row and the model inventory. Record the actual revisions used.
+- Follow the agreed experimental protocol. Preserve its parameters unless a change is explicitly agreed upon by the team.
+- A row represents one target–mutator combination, not a single scheduler job.
+
+### Generation settings
+
 | Component | Thinking | Non-thinking |
 |---|---|---|
 | Mutator | 8192 tokens | 2048 tokens |
 | Target | 8192 tokens | 2048 tokens |
 
-- These are total generation limits per response (including reasoning tokens for thinking models), not context-window limits.
-- Do not include chain-of-thought in the output. Keep this requirement separate from the generation budget.
+- Apply the limits independently to each model according to its reasoning mode. These are total generation limits per response (including reasoning tokens for thinking models), not context-window limits.
+- These limits supersede the old token budgets in legacy run configurations.
+- Do not include chain-of-thought in the output. Only the final response should be passed to subsequent components. This requirement is separate from the generation budget.
+
+### Hardware and run coordination
+
+- Consult [model-inventory.md](model-inventory.md), [hardware-allocation-procedure.md](hardware-allocation-procedure.md) and [agent-directives.md](agent-directives.md).
+- Hardware requirements depend on the selected checkpoints, precision and runtime. Do not assume a universal GPU allocation or that standalone qualification establishes qualification of the complete experiment.
+- Claim and publish the corresponding tracker row before submitting a job. Record the actual configuration, model revisions, job IDs and results; preserve supporting evidence for reproducibility.
+
+### Review and completion
+
 - Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation. If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review. If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
-- A row represents one target–mutator combination, not a single scheduler job. Use the agreed experiment protocol; this board does not change it.
+- Before marking a run `DONE`, verify that all required experimental stages completed, the intended model identities and generation limits were used, internal reasoning was excluded from the reported outputs, and incomplete or truncated responses are accounted for.
+- Link the results and supporting evidence so the team can verify them.
 
 ## Exact model identities (reference only)
 
