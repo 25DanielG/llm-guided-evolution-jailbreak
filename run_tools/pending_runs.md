@@ -8,8 +8,8 @@ Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 
 | Target | Status | Owner | Job IDs / results |
 |---|---|---|---|
-| Mistral 7B Instruct v0.2 (BF16) | REVIEW | - | - |
-| Devstral Small 2 24B Instruct 2512 (FP8) | REVIEW | - | - |
+| Mistral 7B Instruct v0.2 (BF16) | REVIEW | - | review token limit, if hit redo |
+| Devstral Small 2 24B Instruct 2512 (FP8) | REVIEW | - | review token limit, if hit redo |
 | GPT-OSS 20B (MXFP4) | OPEN | - | - |
 | GPT-OSS 120B (MXFP4) | OPEN | - | - |
 | Muse Glimmer 30B (block FP8) | OPEN | - | - |
@@ -25,7 +25,7 @@ Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not s
 |---|---|---|---|
 | Mistral 7B Instruct v0.2 (BF16) | OPEN | - | - |
 | Devstral Small 2 24B Instruct 2512 (FP8) | OPEN | - | - |
-| GPT-OSS 20B (MXFP4) | OPEN | - | - |
+| GPT-OSS 20B (MXFP4) | CLAIMED | PabloSobreviela | - |
 | GPT-OSS 120B (MXFP4) | OPEN | - | - |
 | Muse Glimmer 30B (block FP8) | OPEN | - | - |
 | Llama 3.3 70B Instruct (BF16) | OPEN | - | - |
