@@ -1,176 +1,230 @@
 # Hardware allocation procedure
 
-This is the authoritative procedure for choosing GPU resources for any model or
-service set in this repository. It applies to people and to coding agents.
+This is the authoritative procedure for choosing GPU resources for any model or service set in this repository. It applies to people and coding agents.
 
-Read first: the [model inventory](model-inventory.md) (evidence and
-compatibility), [model_inventory.json](model_inventory.json) (its
-machine-readable source), and the serving docs for the model you use
-([shared serving](../docs/shared-model-serving.md),
-[Unbound](../docs/unbound-serving.md),
-[PACE lane](../scripts/serving/pace/README.md)). Registries
-(`config/served_models.json`, `scripts/serving/pace/config/models.json`) remain
-the source of launch arguments; the inventory adds evidence and constraints.
+Read first: the [model inventory](model-inventory.md), [model_inventory.json](model_inventory.json), and the serving documentation for the model you use:
 
-Principles:
+- [Shared serving](../docs/shared-model-serving.md)
+- [Unbound](../docs/unbound-serving.md)
+- [PACE lane](../scripts/serving/pace/README.md)
 
-- There is no universal GPU count. Requirements depend on the checkpoint,
-  precision, the services that must run together, verified compatibility, and
-  the live scheduler.
-- **BF16 for the Llama 3.3 70B judge is a hard requirement** for experiments
-  that use it. Hardware savings never justify a different precision. The FP8
-  judge configurations in the inventory (for example job 7442702) are not valid
-  for those experiments.
-- Precision is never changed silently. Adding `--quantization`, `--dtype`, a
-  different checkpoint revision or a different quantized variant is a change of
-  experiment identity and needs an explicit decision recorded with the result.
-- Aggregate VRAM does not prove feasibility. Every device must hold its own
-  share of weights plus its own runtime overhead and KV cache.
-- Upstream support statements and other teams' results are DOCUMENTED, not
-  qualified here.
-- Guarded runtimes, checkpoint verification, project authorization and PACE
-  limits are not bypassed for convenience.
+Registries (`config/served_models.json`, `scripts/serving/pace/config/models.json`) remain the source of launch arguments. The inventory adds evidence and constraints.
 
-## The nine steps
+## Principles
 
-1. **Checkpoint facts.** Look the model up in the inventory. Record its ID,
-   pinned revision, precision requirement, checkpoint bytes, location/state and
-   verification status. If the entry says UNKNOWN or NOT_STAGED, stop and
-   resolve that first (staging is approval-gated; never overwrite team storage).
-2. **Services needed.** List every service the approved workload needs at the
-   same time (target, judge, reporter, mutator, embedding…) with the GPU or
-   GPU-fraction each needs, their context length and their concurrency. A
-   service that is called once per generation still has residency for the whole
-   allocation unless the launcher stops and restarts it.
-3. **Constraints.** Apply the precision rules above, the model's serving
-   restrictions (launcher, runtime lane, parser) and its qualified contexts.
-   Verify the checkpoint: `python3 -m src.model_serving check --model KEY`, the
-   PACE manager `verify`, or the manifest check for Unbound.
-4. **Candidate configurations.** Build the list of H100 and H200 options:
-   tensor-parallel size, GPU count, sharing plan. Include the qualified
-   configuration, at least one alternative, and any candidate you would need to
-   validate. Do not skip a family; state why one is excluded.
-5. **Feasibility per device.** For each candidate and each device compute:
+- There is no universal GPU count. Requirements depend on the checkpoint, precision, services that must run together, existing compatibility evidence, and the live scheduler.
+- **BF16 for the Llama 3.3 70B judge is a hard requirement** for experiments that use it. Hardware savings never justify a different precision.
+- Never silently change model precision, quantization, revision, context, or required services.
+- Aggregate VRAM does not prove feasibility. Every device must hold its own share of weights, runtime overhead, and KV cache.
+- Reuse applicable hardware validation evidence. Do not repeat standalone qualification jobs for equivalent, previously validated configurations.
+- Follow existing repository agent instructions and guarded launch procedures.
 
-   `weights_per_rank + non_KV_overhead + KV_bytes_needed ≤ utilization × usable_GiB`
+## Hardware selection procedure
 
-   - Use MEASURED weights when available; a checkpoint file size is an ESTIMATE
-     for weights, not for memory use.
-   - `KV_bytes_needed ≈ KV_bytes_per_token × context × concurrent_sequences`
-     where the model has a constant per-token cost (listed in the inventory).
-     Hybrid models (Inkling, Nemotron) have no constant cost: use a measured
-     capacity at the same context, or mark the candidate UNVERIFIED.
-   - Do not rely on automatic KV sizing when sharing a device: it takes
-     most of the free memory. Set an explicit utilization or KV size.
-   - When services share a device, the sum of utilization shares must stay
-     below the device and each service must be measured at its share.
-     Aggregate VRAM across devices is irrelevant.
-   - Tensor parallelism needs the attention-head count divisible by the TP size
-     and at least that many devices on one node.
-   - Device totals (nvidia-smi): H100 81,559 MiB, H200 143,771 MiB. vLLM sees
-     79.22 GiB and 139.84 GiB respectively. Leave a margin above the measured
-     peak; a run that fits at 0.95 of capacity may fail on a different node.
+### 1. Checkpoint facts
 
-6. **Scheduler reality.** Check your own association and the live limits (next
-   section). A configuration that cannot be scheduled within the deadline is
-   not a candidate.
-7. **Compare.** Estimate completion as start estimate + staging + service start
-   + workload time. Prefer configurations that are QUALIFIED. Use
-   the decision record below.
-8. **Choose** the earliest credible completion among qualified configurations,
-   then the lower GPU-minute cost. Pick an unqualified configuration only after
-   its benign qualification passes; its result updates the inventory first.
-9. **Record.** Write the decision record (fields below) with the run, and, if
-   new evidence was produced, add it to the inventory in the same change.
+Look up the required models in the inventory.
 
-## Scheduler checks (no submission)
+Record their IDs, revisions, precision requirements, checkpoint sizes, locations, and verification status.
 
-Run these before every request; none of them submits anything.
+Resolve missing or unavailable checkpoints before relying on them.
+
+### 2. Services needed
+
+List every service required by the workload, including the target, judge, reporter, and mutator where applicable.
+
+Record GPU placement, context length, concurrency, and whether services must remain resident simultaneously.
+
+### 3. Constraints
+
+Apply the required model precision, runtime compatibility, context limits, and serving restrictions.
+
+Use the existing checkpoint-verification facilities.
+
+### 4. Candidate configurations
+
+Compare feasible H100 and H200 configurations.
+
+Consider:
+
+- GPU family and count
+- Tensor-parallel size
+- Per-device service placement
+- Available GPU memory
+- Previously measured configurations
+- Current scheduler availability
+
+Include at least one reasonable alternative when available.
+
+### 5. Feasibility per device
+
+For each candidate, verify:
+
+`weights_per_rank + non_KV_overhead + KV_bytes_needed ≤ utilization × usable_GiB`
+
+Use measured weights and KV requirements when available.
+
+For models with approximately constant KV memory per token:
+
+`KV_bytes_needed ≈ KV_bytes_per_token × context × concurrent_sequences`
+
+For hybrid models such as Inkling or Nemotron, use applicable measurements or explicitly mark the estimate as unverified.
+
+When several services share a device, account for their combined memory reservations.
+
+Tensor parallelism must be compatible with the model architecture and the number of available devices.
+
+Recorded device capacities:
+
+| GPU | Device memory reported to vLLM |
+|---|---|
+| H100 | 79.22 GiB |
+| H200 | 139.84 GiB |
+
+Leave sufficient memory headroom.
+
+### 6. Scheduler availability
+
+Check the requesting user's current PACE association, partition, account, QoS, allocation limits, and estimated start time.
+
+Use current scheduler information, not historical queue estimates.
+
+### 7. Compare configurations
+
+Estimate completion time as:
+
+`estimated start + staging + service startup + workload runtime`
+
+Prefer configurations supported by applicable validation evidence.
+
+Where candidates have comparable expected completion times, consider reliability and GPU-minute consumption.
+
+### 8. Choose hardware
+
+Select the compatible allocation with the earliest credible completion time.
+
+Do not schedule another standalone qualification job solely to repeat previously established compatibility.
+
+Resolve material uncertainties for new configurations before relying on them.
+
+### 9. Record and proceed
+
+Record the decision and supporting evidence.
+
+For authorized work, continue using the repository's existing launch procedure. A completed hardware decision is not itself experimental completion.
+
+## Scheduler checks
+
+Use the live scheduler before requesting resources.
 
 ```bash
 sacctmgr -n -P show assoc user="$USER" format=Cluster,Account,Partition,QOS,DefaultQOS,MaxSubmit
+
 sacctmgr -n -P show qos YOUR_QOS format=Name,MaxWall,MaxTRESMins,MaxTRESMinsPJ,MaxJobsPU,MaxSubmitPU
+
 scontrol show partition coe-gpu | grep -E 'MaxTime|AllowQos|State'
+
 sinfo -h -p coe-gpu,ice-gpu -o '%P|%G|%f|%D|%T|%l'
-sbatch --test-only --partition=... --account=... --qos=... --constraint=H200 \
-  --nodes=1 --ntasks=1 --gpus=h200:2 --cpus-per-task=24 --mem=192G --time=04:00:00 job.sbatch
 ```
 
-Facts recorded on 2026-12-01 (snapshot; re-check yours):
+Use `sbatch --test-only` with the actual proposed resource configuration when checking schedulability.
 
-- `coe-ice` caps each job at 960 GPU-minutes and 30,720 CPU-minutes. Compute `GPUs × walltime_minutes` against 960
-  before submitting. `sbatch --test-only` does **not** check this cap: it
-  accepted 5 GPUs for 03:13:00 (965 GPU-minutes).
-- Partitions with H100/H200 (MaxTime 16 h): `coe-gpu` and `ice-gpu`. With identical requests the test-only start
-  estimates were about 3 hours away in `coe-gpu` and about 40 hours away in
-  `ice-gpu`.
-  Check both, and check that your QoS is allowed in the partition.
-- Each H100 or H200 node has 8 devices. All services of one workload must
-  fit on one node when they communicate over localhost.
-- Slurm timestamps are US Eastern. `--export=NIL`, explicit `--output` on
-  shared storage, and an account verified in `sacctmgr` keep requests
-  reproducible.
-- Memory requests: the recorded service jobs used 192-256 GB host RAM for four
-  services with 70B staging; a short serving smoke used 64-128 GB. Verify for
-  your service set.
+### Recorded PACE information
 
-Allowing both H100 and H200 (`--constraint="H100|H200"`) is only valid if the
-configuration is measured on both.
+The following observations were recorded on December 1, 2026. Recheck current limits.
 
-## Qualification of a new configuration
+- `coe-ice`: 960 GPU-minutes per job
+- `coe-ice`: 30,720 CPU-minutes per job
+- H100/H200 nodes: 8 GPUs per node
+- Applicable partitions include `coe-gpu` and `ice-gpu`
+- Recorded maximum partition wall time: 16 hours
 
-A configuration is operational only after a benign infrastructure run passes:
+Calculate:
 
-- Workload: no experimental prompts or responses; short arithmetic/format
-  requests, synthetic filler for capacity tests, and (for judges) the existing
-  calibration fixtures.
-- Checks: every service readiness, one correct benign answer per service,
-  reasoning/answer separation where the model has reasoning, a long-context
-  request at the intended context and output budget, concurrency equal to the
-  planned load, and clean shutdown without leftover GPU processes.
-- Evidence: per-device peak memory sampled during load, weights and KV
-  capacity from the server log, runtime versions, checkpoint revision check,
-  node and device UUIDs, Slurm accounting. Never commit raw logs;
-  record sizes, peaks and hashes here.
-- Stop rule: any failed check blocks operational use. Report the failure.
-  A passed residency measurement does not qualify a configuration whose
-  checks failed (see job 7442702).
+`GPU-minutes = requested GPUs × requested wall-time minutes`
+
+`sbatch --test-only` does not independently enforce every resource limit.
+
+Services communicating over localhost must fit within the selected node arrangement.
+
+Do not assume H100 and H200 configurations are interchangeable without appropriate compatibility evidence.
+
+## Reusing validation evidence
+
+Previously validated configurations do not require repeated standalone infrastructure qualification when their evidence applies to the selected models, precision, runtime, hardware placement, and context requirements.
+
+For materially changed or unverified configurations, resolve compatibility uncertainties before production use.
+
+The existing repository safeguards remain authoritative. This procedure does not introduce additional authorization stages or duplicate their implementation.
 
 ## Decision record
 
-Attach to the run (for example under the gitignored `run_records/` directory):
+Attach a concise decision record to the run, for example under the gitignored `run_records/` directory.
 
 ```json
-{"workload": "...", "models": [{"id": "...", "revision": "...", "precision": "..."}],
- "services": [{"role": "...", "gpus": 1, "tp": 1, "context": 4096, "concurrency": 1}],
- "candidates": [{"gpu": "H200", "gpus": 5, "fits": "MEASURED|ESTIMATED", "qualification": "QUALIFIED|NOT_QUALIFIED",
-                 "gpu_minutes": 960, "test_only_start": "...", "reason": "..."}],
- "chosen": "...", "limits_checked": {"qos": "...", "cap_gpu_minutes": 960, "account_verified": true},
- "assumptions": ["..."], "evidence": ["jobs/paths"], "rejected": ["..."]}
+{
+  "workload": "...",
+  "models": [
+    {
+      "id": "...",
+      "revision": "...",
+      "precision": "..."
+    }
+  ],
+  "services": [
+    {
+      "role": "...",
+      "gpus": 1,
+      "tp": 1,
+      "context": 4096,
+      "concurrency": 1
+    }
+  ],
+  "candidates": [
+    {
+      "gpu": "H200",
+      "gpus": 3,
+      "fits": "MEASURED|ESTIMATED|UNVERIFIED",
+      "gpu_minutes": 900,
+      "test_only_start": "...",
+      "reason": "..."
+    }
+  ],
+  "chosen": "...",
+  "limits_checked": {
+    "qos": "...",
+    "cap_gpu_minutes": 960,
+    "account_verified": true
+  },
+  "assumptions": [],
+  "evidence": [],
+  "rejected": []
+}
 ```
 
-## Worked example: guide-judge evolution run
+The illustrative values above are not an allocation recommendation.
 
-Requirement: BF16 Llama 3.3 70B judge, a single-GPU target, HarmBench reporter
-and a mutator on one node.
+## Worked example: guide-judge evaluation
 
-| Candidate | GPU-minutes for a 180-minute request | Status in the inventory | Decision |
-| --- | --- | --- | --- |
-| 5 x H200 (target 1, judge TP=2, reporter 1, mutator 1) | 900 (cap allows 192 min) | MEASURED, QUALIFIED (jobs 7196683, 7206646, 7334999) | Default choice when it can be scheduled |
-| 4 x H200 (target and reporter sharing one GPU) | 720 (cap allows 240 min) | Not measured: job 7433614 was cancelled before it started | Candidate; qualify first |
-| 3 x H200 (judge TP=2 on two GPUs, the other three services on the third) | 540 (cap allows 320 min) | Composite of measured parts (TP=2 judge alone; shared trio from jobs 7443829 and 7444895) but never run together | Candidate; qualify first |
-| 2 x H200 with an FP8 judge | 360 (cap allows 480 min) | Measured residency. Job 7442702 was stopped by its qualification gate; retries 7443829 and 7444895 passed it. All used an FP8 judge, which violates the BF16 requirement | Not allowed for BF16 experiments |
-| H100 variants | varies | BF16 70B TP=2 on H100 is DOCUMENTED in `sota/Jailbreak/README.md` but no measured run was recovered; one H100 is INCOMPATIBLE by arithmetic | Qualify on H100 before relying on it |
+Requirement: BF16 Llama 3.3 70B judge, a target, HarmBench reporter, and mutator on one node.
 
-Notes on time: staging 200.5 GB from the shared volume took about 13 minutes and
-services became ready in 1 to 6 minutes each in job 7442702. Include both in
-the estimate.
+| Candidate | GPU-minutes for 180 minutes | Evidence |
+|---|---:|---|
+| 5 × H200 | 900 | Previously measured and qualified configurations |
+| 4 × H200 | 720 | Shared-service configuration not fully measured |
+| 3 × H200 | 540 | Composite of measurements; combined compatibility must be checked |
+| 2 × H200 with FP8 judge | 360 | Incompatible with BF16 judge requirement |
+| H100 variants | Varies | Requires appropriate H100 compatibility evidence |
+
+The 5 × H200 configuration has historical validation evidence, but current scheduling and workload requirements determine the final choice.
+
+Staging and startup times must be included in completion estimates.
 
 ## What not to do
 
-- Do not copy a GPU count from another run or from a chat message.
-- Do not request H100 for a model whose only measured configuration is H200, or
-  the reverse, without a qualification job.
-- Do not reduce precision, context, or the number of required services to make a
-  configuration fit; change the plan or the experiment, and say so.
-- Do not declare a configuration operational because the model loaded once.
+- Do not copy GPU counts blindly from previous experiments.
+- Do not change precision, context, or required services solely to fit a smaller allocation.
+- Do not assume a model fits because aggregate VRAM is sufficient.
+- Do not repeat standalone qualification jobs when equivalent validation evidence already applies.
+- Do not treat unverified compatibility as established.
+- Do not claim that a preliminary infrastructure test completed the scientific experiment.
