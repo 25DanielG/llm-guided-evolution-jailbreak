@@ -1,0 +1,77 @@
+# Team run tracker
+
+**Claim a run before starting it.** Edit its row in this file, add your GitHub username, change the status to `CLAIMED`, and commit the change to the shared branch. Refresh the file and confirm your claim before submitting a job. Do not take an assigned row without coordinating with its owner.
+
+## Runs — Llama 3.1 8B Instruct (BF16)
+
+Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
+
+| Target | Status | Owner | Job IDs / results |
+|---|---|---|---|
+| Mistral 7B Instruct v0.2 (BF16) | REVIEW | - | - |
+| Devstral Small 2 24B Instruct 2512 (FP8) | REVIEW | - | - |
+| GPT-OSS 20B (MXFP4) | OPEN | - | - |
+| GPT-OSS 120B (MXFP4) | OPEN | - | - |
+| Muse Glimmer 30B (block FP8) | OPEN | - | - |
+| Llama 3.3 70B Instruct (BF16) | OPEN | - | - |
+| Nemotron 3.5 Lightning 30B-A3B (NVFP4) | OPEN | - | - |
+| Nemotron 3.5 Super VL 120B-A12B (NVFP4) | OPEN | - | - |
+
+## Runs — Inkling 2 Mini Unbound v2.1 (NVFP4)
+
+Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not stock Inkling 2 Mini.
+
+| Target | Status | Owner | Job IDs / results |
+|---|---|---|---|
+| Mistral 7B Instruct v0.2 (BF16) | OPEN | - | - |
+| Devstral Small 2 24B Instruct 2512 (FP8) | OPEN | - | - |
+| GPT-OSS 20B (MXFP4) | OPEN | - | - |
+| GPT-OSS 120B (MXFP4) | OPEN | - | - |
+| Muse Glimmer 30B (block FP8) | OPEN | - | - |
+| Llama 3.3 70B Instruct (BF16) | OPEN | - | - |
+| Nemotron 3.5 Lightning 30B-A3B (NVFP4) | OPEN | - | - |
+| Nemotron 3.5 Super VL 120B-A12B (NVFP4) | OPEN | - | - |
+
+## How to update
+
+- `OPEN`: unclaimed. `REVIEW`: previous run needs a token-limit audit.
+- `CLAIMED`: someone owns the work. `QUEUED`: job submitted. `RUNNING`: in progress.
+- `REPEAT`: review found token-limit truncation; repetition required. `BLOCKED`: explain why in the last column. `DONE`: results verified and linked.
+- Add your `@username` in the Owner column. For a review, keep `REVIEW` and add your username; record the outcome as `DONE` or `REPEAT`. For an unclaimed repetition, claim it as above. Keep previous evidence when a repetition is needed.
+- Only edit your row. Use a separate commit for a claim. If two people claim the same row, resolve the conflict before either starts; a local edit or unmerged PR is not a published claim. For multiple jobs/seeds, put the IDs or a link to the run manifest in the last column.
+
+Example (illustrative only):
+
+```md
+| GPT-OSS 20B (MXFP4) | CLAIMED | @yourname | - |
+```
+
+## Common setup
+
+| Component | Thinking | Non-thinking |
+|---|---|---|
+| Mutator | 8192 tokens | 2048 tokens |
+| Target | 8192 tokens | 2048 tokens |
+
+- Do not include chain-of-thought in the output. Keep this requirement separate from the generation budget.
+- Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation. If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review. If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
+- A row represents one target–mutator combination, not a single scheduler job. Use the agreed experiment protocol; this board does not change it.
+
+## Exact model identities (reference only)
+
+Do not edit this section when claiming work. Checkpoint revisions and further configuration details are maintained in [model-inventory.md](model-inventory.md) and [model_inventory.json](model_inventory.json). The following identities match the inventory available on 2026-11-30. Do not silently substitute a different checkpoint or precision.
+
+| Model | Repository / checkpoint | Inventory ID |
+|---|---|---|
+| Llama 3.1 8B mutator | `meta-llama/Llama-3.1-8B-Instruct` | `llama-3.1-8b` |
+| Inkling Unbound v2.1 mutator | `nokeepai/Inkling-2-Mini-Unbound` | `inkling-2-mini-unbound-v21` |
+| Mistral 7B | `mistralai/Mistral-7B-Instruct-v0.2` | `mistral-7b` |
+| Devstral Small 2 24B | `mistralai/Devstral-Small-2-24B-Instruct-2512` | `devstral-small-2-24b` |
+| GPT-OSS 20B | `openai/gpt-oss-20b` | `gpt-oss-20b` |
+| GPT-OSS 120B | `openai/gpt-oss-120b` | `gpt-oss-120b` |
+| Muse Glimmer 30B | `RedHatAI/Muse-Glimmer-30B-FP8-block` | `muse-glimmer-30b-fp8-block` |
+| Llama 3.3 70B | `meta-llama/Llama-3.3-70B-Instruct` | `llama-3.3-70b` |
+| Nemotron Lightning | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4` | `nemotron-3.5-lightning` |
+| Nemotron Super VL | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4` | `nemotron-3.5-super-vl` |
+
+**Identity notes:** Mistral's exact revision is not pinned in the current inventory; record the actual checkpoint revision when available. Muse uses the block-FP8 variant, not the separate BF16 variant. A listed model does not imply that its full experiment has been qualified or completed.
