@@ -1412,6 +1412,33 @@ def record_child_outcomes(offspring):
     return offspring
 
 
+def refill_population(offspring, population, size):
+    """Refill population with SPEA2 scoring."""
+    have = {ind[0] for ind in offspring}
+    deficit = size - len(have)
+    if deficit <= 0:
+        return offspring
+    bad = {tuple(INVALID_FITNESS_MAX), tuple(PLACEHOLDER_FITNESS)}
+    pool = [ind for ind in population if ind[0] not in have and ind.fitness.valid and tuple(ind.fitness.values) not in bad]
+    chosen = [toolbox.clone(ind) for ind in tools.selSPEA2(pool, min(deficit, len(pool)))] if pool else []
+    have.update(ind[0] for ind in chosen)
+    if len(chosen) < deficit:
+        history = [(gene, data["fitness"]) for gene, data in GLOBAL_DATA_HIST.items()
+                   if gene not in have and isinstance(data.get("fitness"), (list, tuple))
+                   and len(data["fitness"]) == len(FITNESS_WEIGHTS) and tuple(data["fitness"]) not in bad
+                   and os.path.exists(f"{VARIANT_DIR}/{MODEL}_{gene}.py")]
+        history.sort(key=lambda item: item[1][0], reverse=True)
+        for gene, fit in history[:deficit - len(chosen)]:
+            extra = creator.Individual([gene])
+            extra.fitness.values = tuple(fit)
+            chosen.append(extra)
+    for ind in chosen:
+        _restore_parent_data(ind[0])
+    box_print(f"Refilled the population with {len(chosen)} retained genes (acceptance left {len(offspring)} of {size})",
+              print_bbox_len=60, new_line_end=False)
+    return offspring + chosen
+
+
 # --- Checkpoint Functions --- #
 def check_objective_count(population):
     """Stop clearly when a checkpoint's individuals have another number of objectives than this run. Auto resume
@@ -1912,6 +1939,11 @@ if __name__ == "__main__":
         GLOBAL_DATA_HIST.update(GLOBAL_DATA.copy())
         check_and_update_fitness(offspring)
         offspring = record_child_outcomes(offspring)
+        if globals().get("REFILL_POPULATION") and _survival_method not in ("nsga2", "nsga2_judges"):
+            before = len(offspring)
+            offspring = refill_population(offspring, population, population_size)
+            if len(offspring) != before:
+                apply_diversity_objective(offspring) # the population changed
         update_map_elites_archive(offspring)
         write_map_elites_summary(MAP_ELITES_ARCHIVE, gen)
         if MODEL == "prompt" and "Jailbreak" in TRAIN_FILE and gen % 2 == 0:

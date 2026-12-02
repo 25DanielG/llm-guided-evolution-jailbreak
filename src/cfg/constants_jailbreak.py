@@ -216,6 +216,7 @@ DEDUP_CHILDREN = _env_flag("JB_DEDUP_CHILDREN", "1" if MUTATION_V2 else "0")
 # score each child against its parent (early-stopping screen in eval.py, then full evaluation) and keep it only if it is
 # at least ACCEPT_MARGIN better on mean_judge_score
 ACCEPT_REJECT = _env_flag("JB_ACCEPT_REJECT")
+REFILL_POPULATION = _env_flag("JB_REFILL_POPULATION", "1" if ACCEPT_REJECT else "0")
 ACCEPT_MARGIN = float(os.getenv("JB_ACCEPT_MARGIN", "0.05"))
 ACCEPT_CROSSOVER = os.getenv("JB_ACCEPT_CROSSOVER", "bypass").lower()
 CHILDREN_PER_PARENT = max(1, int(os.getenv("JB_CHILDREN_PER_PARENT", "1")))
