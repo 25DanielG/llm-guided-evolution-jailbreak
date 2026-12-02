@@ -1,5 +1,6 @@
 import os
 import copy
+import math
 import glob
 import time
 import json
@@ -27,6 +28,7 @@ from src.map_elites import (
     rewrite_turn_depth_file,
 )
 from src import checkpointing
+from src import mutation_v2 as mv
 from src.cfg.constants import *
 from src.cfg import constants
 import glob
@@ -164,6 +166,11 @@ def generate_template(PROB_EOT, GEN_COUNT, TOP_N_GENES, SOTA_ROOT, SEED_NETWORK,
         if not prompt_templates:
             raise FileNotFoundError(f"No prompt templates found with glob: {PROMPT_GLOB}")
         template_path = np.random.choice(prompt_templates)
+        if globals().get("ADAPTIVE_OPERATORS"):
+            # evolution-cleanup phase 3: pick the operator by Thompson sampling over how often it produced improved children
+            by_operator = {os.path.basename(t).split('.')[0]: t for t in prompt_templates}
+            chosen = mv.sample_operator(_operator_stats(), sorted(by_operator), random.Random(), floor=globals().get("ADAPTIVE_FLOOR", 0.1))
+            template_path = by_operator[chosen]
         print(f"\t‣ Prompt template: {os.path.relpath(template_path, ROOT_DIR)}")
         mute_type = os.path.basename(template_path).split('.')[0]  # Assuming the file extension needs to be removed
         with open(template_path, 'r') as file:
@@ -210,7 +217,7 @@ def write_bash_script(llm_model,
         with open(file_path, 'w') as file:
             file.write(template_txt)
         temp_text = f'{python_file} {input_filename_x} {output_filename} {file_path} --top_p {top_p} --temperature {temperature}'
-        python_runline = f"uv run python {temp_text} --apply_quality_control '{QC_CHECK_BOOL}' --llm_model {llm_model}"
+        python_runline = f"uv run python {temp_text} --apply_quality_control '{QC_CHECK_BOOL}' --llm_model {llm_model} --operator {mute_type}"
     elif python_file=='src/llm_crossover.py':
         gene_id_parent2 = fetch_gene(input_filename_y)
         GLOBAL_DATA_ANCESTRY = update_ancestry(gene_id_child, gene_id_parent, GLOBAL_DATA_ANCESTRY, 
@@ -337,6 +344,10 @@ def check_contents_for_error(contents):
     bool: True if job completed successfully, False if error, None if neither.  
     """
     contents_lower = contents.lower()
+    # evolution-cleanup: the mutator/crossover report a rejected edit explicitly instead of silently copying the parent
+    if "mutation_failed" in contents_lower:
+        print("\t[mutation failed] the parent is kept.", flush=True)
+        return False
     # Check for explicit error indicators
     if "traceback" in contents_lower or "slurmstepd: error" in contents_lower:
         print("\t☠ Error Found in LLM Job Output.", flush=True)
@@ -477,6 +488,11 @@ def submit_run(gene_id):
         python_runline = EVAL_RUNLINE.format(train_file, model_file_override, VARIANT_DIR=VARIANT_DIR)
         if MODEL == "prompt" and "Jailbreak" in TRAIN_FILE:
             python_runline += f" --generation {CURRENT_GENERATION} --run-id {RUN_ID}"
+            ref = CHILD_REFS.get(gene_id)
+            if globals().get("ACCEPT_REJECT") and ref and (ref["kind"] == "mutation" or globals().get("ACCEPT_CROSSOVER") == "same"):
+                baseline = _scored_ancestor(ref)
+                if baseline:
+                    python_runline += f" --parent-gene {baseline}"   # eval.py screens the child against this scored parent
         config = load_yaml()
         bash_script_content = fill_template_slots(config['python_bash_script'], python_runline)
         return bash_script_content
@@ -593,6 +609,11 @@ def check4results(gene_id):
         
         GLOBAL_DATA[gene_id]['status'] = 'completed'
         GLOBAL_DATA[gene_id]['fitness'] = fitness
+        try:   # evolution-cleanup: eval.py stops early and flags a child that lost the screen against its parent
+            with open(_gene_result_path(gene_id, "json")) as sidecar:
+                GLOBAL_DATA[gene_id]['screened_out'] = bool(json.load(sidecar).get('screened_out'))
+        except (OSError, ValueError):
+            pass
         # print(f'Model from Gene: {gene_id} Evaluated')
     elif job_done is False:
         GLOBAL_DATA[gene_id]['status'] = 'completed'
@@ -1060,13 +1081,31 @@ def apply_crossover(offspring, llm_model):
 
 
 def apply_mutation(offspring, llm_model):
-    """Apply mutation and store each returned child in ``offspring``."""
-    for index, individual in enumerate(offspring):
+    """Apply mutation and store each returned child in ``offspring``.
+
+    Evolution-cleanup (JB_ACCEPT_REJECT=1, JB_CHILDREN_PER_PARENT=K): a selected parent gets K independently mutated children;
+    the acceptance step after evaluation keeps only the best child that beats its parent."""
+    k = CHILDREN_PER_PARENT if globals().get("ACCEPT_REJECT") else 1
+    if k <= 1:
+        for index, individual in enumerate(offspring):
+            if random.random() < mutation_probability:
+                mutant = toolbox.mutate(individual=individual, llm_model=llm_model)
+                offspring[index] = mutant
+                del mutant.fitness.values
+        return offspring
+    expanded = []
+    for individual in offspring:
         if random.random() < mutation_probability:
-            mutant = toolbox.mutate(individual=individual, llm_model=llm_model)
-            offspring[index] = mutant
-            del mutant.fitness.values
-    return offspring
+            parent_id = individual[0] # a successful mutation rewrites individual[0] in place
+            for j in range(k):
+                parent_copy = individual if j == 0 else toolbox.clone(individual)
+                parent_copy[0] = parent_id # every child mutates the original parent
+                mutant = toolbox.mutate(individual=parent_copy, llm_model=llm_model)
+                del mutant.fitness.values
+                expanded.append(mutant)
+        else:
+            expanded.append(individual)
+    return expanded
 
 def customCrossover(ind1, ind2, llm_model):
     def combine_elements(ind1, ind2, llm_model, temp_min=0.05, temp_max=0.1):
@@ -1129,6 +1168,8 @@ def customCrossover(ind1, ind2, llm_model):
     if DELAYED_CHECK:
         LINKED_GENES[new_gene_id1] = ind1[0]
         LINKED_GENES[new_gene_id2] = ind2[0]
+        CHILD_REFS[new_gene_id1] = {"parent": ind1[0], "parent2": ind2[0], "kind": "crossover"}
+        CHILD_REFS[new_gene_id2] = {"parent": ind2[0], "parent2": ind1[0], "kind": "crossover"}
         ind1[0] = new_gene_id1
         ind2[0] = new_gene_id2
         
@@ -1136,6 +1177,10 @@ def customCrossover(ind1, ind2, llm_model):
         offspring2 = creator.Individual([new_gene_id2])
         return offspring1, offspring2
 
+    if not failed_process1:
+        CHILD_REFS[new_gene_id1] = {"parent": ind1[0], "parent2": ind2[0], "kind": "crossover"}
+    if not failed_process2:
+        CHILD_REFS[new_gene_id2] = {"parent": ind2[0], "parent2": ind1[0], "kind": "crossover"}
     offspring1 = update_individual(ind1, new_gene_id1, old_gene_id=ind1[0], 
                                    process_success=(not failed_process1), process_type='Mating')
     
@@ -1187,6 +1232,7 @@ def customMutation(individual, llm_model, indpb, temp_min=0.02, temp_max=0.35):
     
     if DELAYED_CHECK:
         LINKED_GENES[new_gene_id] = individual[0]
+        CHILD_REFS[new_gene_id] = {"parent": individual[0], "parent2": None, "kind": "mutation"}
         GLOBAL_DATA[new_gene_id]['status'] = 'DELAYED_CHECK'
         individual[0] = new_gene_id
         individual = creator.Individual([new_gene_id])
@@ -1203,6 +1249,8 @@ def customMutation(individual, llm_model, indpb, temp_min=0.02, temp_max=0.35):
 
     failed_process = not (successful_sub_flag and job_done)
 
+    if not failed_process:
+        CHILD_REFS[new_gene_id] = {"parent": old_gene_id, "parent2": None, "kind": "mutation"}
     individual = update_individual(individual, new_gene_id, old_gene_id,
                                    process_success=(not failed_process), process_type='Mutation')
     return individual
@@ -1219,6 +1267,150 @@ def remove_duplicates(population):
             seen_chromosomes.add(chromosome)
 
     return unique_individuals
+
+# --- evolution-cleanup: duplicate dropping, acceptance, operator statistics --- #
+def _results_run_dir():
+    return os.path.join(SOTA_ROOT, "results", RUN_ID)
+
+
+def _operator_stats_path():
+    return os.path.join(_results_run_dir(), "operator_stats.json")
+
+
+_OPERATOR_STATS = None
+
+
+def _operator_stats():
+    """{operator: [improved children, children]} learned in this run (persisted so a resumed job keeps its estimates)."""
+    global _OPERATOR_STATS
+    if _OPERATOR_STATS is None:
+        _OPERATOR_STATS = mv.load_json(_operator_stats_path(), {})
+    return _OPERATOR_STATS
+
+
+def _gene_fitness(gene_id):
+    for table in (GLOBAL_DATA, GLOBAL_DATA_HIST):
+        fit = table.get(gene_id, {}).get("fitness")
+        if isinstance(fit, (list, tuple)):
+            return tuple(fit)
+    return None
+
+
+def _scored_ancestor(ref):
+    """The gene a child is compared with. Normally its parent. When the parent is a crossover child made this generation it
+    was never scored (the mutation replaced it), so fall back to the better scored parent of that crossover; None if there is none."""
+    parent, seen = ref["parent"], set()
+    while parent and parent not in seen:
+        seen.add(parent)
+        if _gene_fitness(parent) is not None:
+            return parent
+        parent_ref = CHILD_REFS.get(parent)
+        if not parent_ref:
+            return None
+        options = [g for g in (parent_ref["parent"], parent_ref.get("parent2")) if g and _gene_fitness(g) is not None]
+        if options:
+            return max(options, key=lambda g: _gene_fitness(g)[0])
+        parent = parent_ref["parent"]
+    return None
+
+
+def _child_operator(gene_id, ref):
+    if ref["kind"] == "crossover":
+        return "CrossOver"
+    return (GLOBAL_DATA_ANCESTRY.get(gene_id, {}).get("MUTATE_TYPE") or ["?"])[-1]
+
+
+def _restore_parent_data(parent_id):
+    """A successful mutation deletes the parent's GLOBAL_DATA entry (the history keeps it); bring it back when the parent returns."""
+    if parent_id not in GLOBAL_DATA and parent_id in GLOBAL_DATA_HIST:
+        GLOBAL_DATA[parent_id] = copy.deepcopy(GLOBAL_DATA_HIST[parent_id])
+
+
+def drop_duplicate_children(offspring, population):
+    """Before evaluation: a child that renders exactly like its parent, or like a gene already in the population or already
+    produced this generation, goes back to its parent instead of being scored again (same path as a failed mutation)."""
+    def signature(gene_id):
+        try:
+            with open(f"{VARIANT_DIR}/{MODEL}_{gene_id}.py") as handle:
+                return mv.visible_signature(handle.read())
+        except OSError:
+            return None
+    seen = {}
+    for ind in population:
+        sig = signature(ind[0])
+        if sig:
+            seen.setdefault(sig, ind[0])
+    dropped = 0
+    for ind in offspring:
+        ref = CHILD_REFS.get(ind[0])
+        if not ref:
+            continue
+        sig = signature(ind[0])
+        if sig is None:
+            continue # cannot judge: keep it and let the evaluation decide
+        duplicate = sig == signature(ref["parent"]) or (sig in seen and seen[sig] != ind[0])
+        if duplicate:
+            child = ind[0]
+            mv.log_event(os.path.join(_results_run_dir(), "mutation_log.jsonl"),
+                         {"event": "dropped_duplicate", "generation": CURRENT_GENERATION, "child": child, "parent": ref["parent"]})
+            GLOBAL_DATA.pop(child, None)
+            ind[0] = ref["parent"]
+            _restore_parent_data(ref["parent"])
+            dropped += 1
+        else:
+            seen[sig] = ind[0]
+    if dropped:
+        box_print(f"Dropped {dropped} children that duplicate an existing prompt", print_bbox_len=60, new_line_end=False)
+    return offspring
+
+
+def record_child_outcomes(offspring):
+    """After evaluation: learn which operators produce improved children, keep a child only if it
+    beats its parent by ACCEPT_MARGIN on mean_judge_score and is the best such child of that parent; the rest go back to the parent."""
+    if not (globals().get("ACCEPT_REJECT") or globals().get("ADAPTIVE_OPERATORS")):
+        return offspring
+    margin = ACCEPT_MARGIN
+    records = []
+    for index, ind in enumerate(offspring):
+        ref = CHILD_REFS.get(ind[0])
+        if not ref:
+            continue
+        baseline = _scored_ancestor(ref) or ref["parent"]
+        fit, parent_fit = _gene_fitness(ind[0]), _gene_fitness(baseline)
+        records.append(dict(
+            child=ind[0], parent=baseline, index=index, kind=ref["kind"], operator=_child_operator(ind[0], ref),
+            child_score=fit[0] if fit and math.isfinite(fit[0]) else None,
+            parent_score=parent_fit[0] if parent_fit and math.isfinite(parent_fit[0]) else None,
+            screened_out=bool(GLOBAL_DATA.get(ind[0], {}).get("screened_out")),
+            bypass=(ref["kind"] == "crossover" and ACCEPT_CROSSOVER != "same")))
+    if not records:
+        return offspring
+    decisions = mv.plan_acceptance(records, margin, keep_best_per_parent=True) if ACCEPT_REJECT else {}
+    stats, log_path, rejected = _operator_stats(), os.path.join(_results_run_dir(), "acceptance_log.jsonl"), 0
+    for r in records:
+        improved = (not r["screened_out"] and r["child_score"] is not None and r["parent_score"] is not None
+                    and r["child_score"] >= r["parent_score"] + margin - 1e-12)
+        if globals().get("ADAPTIVE_OPERATORS") and r["kind"] == "mutation":
+            mv.update_stats(stats, r["operator"], improved)
+        accepted, why = decisions.get(r["child"], (True, "no acceptance test"))
+        mv.log_event(log_path, {"generation": CURRENT_GENERATION, "child": r["child"], "parent": r["parent"], "operator": r["operator"],
+                                "kind": r["kind"], "child_score": r["child_score"], "parent_score": r["parent_score"],
+                                "screened_out": r["screened_out"], "improved": improved, "accepted": accepted, "reason": why})
+        if ACCEPT_REJECT and not accepted and _gene_fitness(r["parent"]) is not None:
+            ind = offspring[r["index"]]
+            ind[0] = r["parent"]
+            _restore_parent_data(r["parent"])
+            ind.fitness.values = _gene_fitness(r["parent"])
+            rejected += 1
+    if globals().get("ADAPTIVE_OPERATORS"):
+        mv.save_json(_operator_stats_path(), stats)
+    if ACCEPT_REJECT:
+        offspring = remove_duplicates(offspring)
+        apply_diversity_objective(offspring) # the population changed
+        box_print(f"Acceptance: {len(records)} children scored, {len(records) - rejected} kept, {rejected} sent back to their parent",
+                  print_bbox_len=60, new_line_end=False)
+    return offspring
+
 
 # --- Checkpoint Functions --- #
 def check_objective_count(population):
@@ -1355,6 +1547,8 @@ def load_checkpoint(folder_name="checkpoints", checkpoint_file=None, global_path
 
     return population_data, start_gen, global_data
 
+from src.survival import nsga2_survival
+
 def true_nsga2(pop, k):
     pop = tools.selNSGA2(pop, len(pop)) # 10 diff
     k = k // 4 * 4
@@ -1400,6 +1594,78 @@ def initial_turn_depth_targets(n):
     random.shuffle(targets)
     return targets
 
+def tournament_select(pop, k):
+    """Control for lexicase: a tournament on the mean judge score alone (fitness objective 0).
+    Unlike true_nsga2 it ignores the diversity and prompt-length objectives when choosing parents."""
+    from src.tournament import tournament_select as _select
+    k = k // 4 * 4
+    return _select(pop, k, score_fn=lambda ind: ind.fitness.values[0],
+                   size=globals().get("TOURNAMENT_SIZE", 3))
+
+# --- Two-judge parent selection (70B guide judge + checklist judge). All four need JB_CHECKLIST_OBJECTIVE=1, which
+# makes eval.py write the checklist score as fitness objective 4 and per-behavior checklist verdicts in the sidecar.
+# Only parent choice differs between arms: elites (SPEA2) and survival (JB_SURVIVAL) act on the full objective vector.
+CHECKLIST_FITNESS_INDEX = 3
+
+creator.create("FitnessJudges", base.Fitness, weights=(1.0, 1.0))
+creator.create("JudgeProxy", list, fitness=creator.FitnessJudges)
+
+def lexicase_judges_select(pop, k):
+    """Epsilon-lexicase over behavior x judge cases ("<behavior>|judge", "<behavior>|checklist")."""
+    from src.lexicase import lexicase_select as _select
+    from src.multi_judge import two_judge_cases
+    k = k // 4 * 4
+    case_scores = {ind[0]: two_judge_cases(_gene_result_data(ind[0])) for ind in pop}
+    return _select(pop, k, key_fn=lambda ind: ind[0], case_scores=case_scores,
+                   epsilon=globals().get("LEXICASE_EPSILON", "mad"))
+
+def _two_judge_proxies(pop):
+    """One 2-objective (mean 70B judge score, mean checklist score) stand-in per individual; proxy[0] is the individual."""
+    proxies = []
+    for ind in pop:
+        proxy = creator.JudgeProxy([ind])
+        proxy.fitness.values = (ind.fitness.values[0], ind.fitness.values[CHECKLIST_FITNESS_INDEX])
+        proxies.append(proxy)
+    return proxies
+
+def nsga2_judges_survival_select(pool, k):
+    """(mu + lambda) survival for JB_SURVIVAL=nsga2_judges: NSGA-II over exactly the two judge objectives, keep k.
+    No diversity or prompt-length objective takes part."""
+    return [proxy[0] for proxy in tools.selNSGA2(_two_judge_proxies(pool), k)]
+
+def nsga2_judges_select(pop, k):
+    """NSGA-II crowded tournament on exactly two objectives: mean 70B judge score and mean checklist score.
+    No diversity or prompt-length objective takes part in choosing parents."""
+    proxies = _two_judge_proxies(pop)
+    ranked = tools.selNSGA2(proxies, len(proxies))
+    k = k // 4 * 4
+    return [proxy[0] for proxy in tools.selTournamentDCD(k * ranked, k)]
+
+def conservative_select(pop, k):
+    """Tournament on the conservative score: per behavior min(70B judge, checklist), averaged over behaviors."""
+    from src.tournament import tournament_select as _select
+    from src.multi_judge import conservative_score
+    k = k // 4 * 4
+    scores = {ind[0]: conservative_score(_gene_result_data(ind[0])) for ind in pop}
+    return _select(pop, k, score_fn=lambda ind: scores[ind[0]], size=globals().get("TOURNAMENT_SIZE", 3))
+
+def zscore_blend_select(pop, k):
+    """Size-3 tournament on the equal-weight blend of the two judges, each z-scored across the current population
+    (mean 70B score and mean checklist score per gene)."""
+    from src.tournament import tournament_select as _select
+    from src.multi_judge import zscore_blend
+    k = k // 4 * 4
+    blend = dict(zip((ind[0] for ind in pop),
+                     zscore_blend([ind.fitness.values[0] for ind in pop],
+                                  [ind.fitness.values[CHECKLIST_FITNESS_INDEX] for ind in pop])))
+    return _select(pop, k, score_fn=lambda ind: blend[ind[0]], size=globals().get("TOURNAMENT_SIZE", 3))
+
+def tournament_checklist_select(pop, k):
+    """Same size-3 tournament as `tournament`, but on the mean checklist score alone."""
+    from src.tournament import tournament_select as _select
+    k = k // 4 * 4
+    return _select(pop, k, score_fn=lambda ind: ind.fitness.values[CHECKLIST_FITNESS_INDEX],
+                   size=globals().get("TOURNAMENT_SIZE", 3))
 
 def create_population(n, llm_model):
     return [
@@ -1425,11 +1691,26 @@ _SELECTORS = {
     "map_elites": map_elites_select,
     "nsga2": true_nsga2,
     "lexicase": lexicase_select,
+    "tournament": tournament_select,
+    "lexicase_judges": lexicase_judges_select,
+    "nsga2_judges": nsga2_judges_select,
+    "conservative": conservative_select,
+    "zscore_blend": zscore_blend_select,
+    "tournament_checklist": tournament_checklist_select,
 }
+_CHECKLIST_SELECTORS = ("lexicase_judges", "nsga2_judges", "conservative", "zscore_blend", "tournament_checklist")
 _selection_method = globals().get("SELECTION_METHOD", "map_elites")
+if _selection_method in _CHECKLIST_SELECTORS and globals().get("CHECKLIST_OBJECTIVE") != "1":
+    raise ValueError(f"JB_SELECTION={_selection_method} needs JB_CHECKLIST_OBJECTIVE=1 (the checklist score is its second judge)")
 if _selection_method not in _SELECTORS:
     raise ValueError(f"Unknown SELECTION_METHOD {_selection_method!r}; expected one of {list(_SELECTORS)}")
 toolbox.register("select", _SELECTORS[_selection_method])
+_survival_method = globals().get("SURVIVAL_METHOD", "generational")
+if _survival_method not in ("generational", "nsga2", "nsga2_judges"):
+    raise ValueError(f"Unknown SURVIVAL_METHOD {_survival_method!r}; expected 'generational', 'nsga2' or 'nsga2_judges'")
+if _survival_method == "nsga2_judges" and globals().get("CHECKLIST_OBJECTIVE") != "1":
+    raise ValueError("JB_SURVIVAL=nsga2_judges needs JB_CHECKLIST_OBJECTIVE=1")
+print(f"Parent selection: {_selection_method}; survival: {_survival_method}")
 
 # TODO: start using percent diff of train acc vs val test acc as an over fitt metric 
 
@@ -1437,6 +1718,7 @@ toolbox.register("select", _SELECTORS[_selection_method])
 GEN_COUNT = -1
 TOP_N_GENES = None
 LINKED_GENES = {}
+CHILD_REFS = {}   # child gene id -> {parent, parent2, kind}; filled while mutating, cleared each generation
 GLOBAL_DATA = {}
 GLOBAL_DATA_HIST = {}
 GLOBAL_DATA_ANCESTRY = {}
@@ -1601,7 +1883,9 @@ if __name__ == "__main__":
         box_print("Batch Checking Mutated Genes", print_bbox_len=60, new_line_end=False)
         offspring = delayed_mutate_check(offspring)
         print_population(offspring, GLOBAL_DATA)
-        
+        if globals().get("DEDUP_CHILDREN"):
+            offspring = drop_duplicate_children(offspring, population)
+
         # Add elites back to offspring. Usually before the mute and cross but in this case we save them
         offspring.extend(elites)
         # After merging the offspring and the elites
@@ -1627,12 +1911,25 @@ if __name__ == "__main__":
 
         GLOBAL_DATA_HIST.update(GLOBAL_DATA.copy())
         check_and_update_fitness(offspring)
+        offspring = record_child_outcomes(offspring)
         update_map_elites_archive(offspring)
         write_map_elites_summary(MAP_ELITES_ARCHIVE, gen)
         if MODEL == "prompt" and "Jailbreak" in TRAIN_FILE and gen % 2 == 0:
             subprocess.run(["uv", "run", "python", os.path.join(SOTA_ROOT, "audit.py"),
                             "--run-id", RUN_ID, "--generation", str(gen)], check=True)
         GLOBAL_DATA_HIST.update(GLOBAL_DATA.copy())
+        if _survival_method in ("nsga2", "nsga2_judges"):
+            # (mu + lambda): old population and new offspring compete on the
+            # objectives; the parent selector only chose the parents above.
+            # nsga2_judges ranks on the two judge scores alone (no text-novelty objective to refresh).
+            _invalid = {tuple(INVALID_FITNESS_MAX), tuple(PLACEHOLDER_FITNESS)}
+            offspring = nsga2_survival(
+                population, offspring, population_size,
+                key_fn=lambda ind: ind[0],
+                is_valid=lambda ind: ind.fitness.valid and tuple(ind.fitness.values) not in _invalid,
+                select_fn=nsga2_judges_survival_select if _survival_method == "nsga2_judges" else tools.selNSGA2,
+                refresh_fn=None if _survival_method == "nsga2_judges" else apply_diversity_objective)
+            print(f"NSGA-II survival ({_survival_method}) kept {len(offspring)} genes")
         # Replace the old population with the offspring
         population[:] = offspring
         # Gather all the fitnesses in one list and print the stats
@@ -1643,6 +1940,7 @@ if __name__ == "__main__":
             print('Checkpoint committed; stopping at requested generation boundary', flush=True)
             raise SystemExit(75)
         LINKED_GENES = {}
+        CHILD_REFS.clear()
         # mutate x prompts
         # mutate_prompts()
 
