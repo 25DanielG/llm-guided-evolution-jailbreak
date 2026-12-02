@@ -4,12 +4,14 @@ Run from the repository root: python -m src.model_serving --help.
 Launches only staged local checkpoints; never downloads weights.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import shlex
 
 REGISTRY = Path(__file__).resolve().parents[1] / "config" / "served_models.json"
+PACE_REGISTRY = REGISTRY.parents[1] / "scripts" / "serving" / "pace" / "config" / "models.json"
 
 
 def registry():
@@ -24,6 +26,20 @@ def profile(name):
         if item["model_id"] == name:
             return item
     raise ValueError(f"Unknown model {name!r}; choose from {', '.join(models)}")
+
+
+def endpoint_profile(name):
+    """Resolve a model already running behind an OpenAI-compatible endpoint."""
+    try:
+        return profile(name)
+    except ValueError:
+        pace = json.loads(PACE_REGISTRY.read_text())
+        for alias, item in pace.items():
+            if name in (alias, item["repo"]):
+                # PACE serves by alias. Its template and parser choices
+                # belong to the guarded launcher, separate from GPT-OSS.
+                return {"model_id": alias}
+        raise
 
 
 def model_path(name):
@@ -50,6 +66,40 @@ def command(name, path=None, served_name=None, port=8001, host="0.0.0.0", tp=Non
     if enforce_eager and '--enforce-eager' not in cmd:
         cmd.append('--enforce-eager')
     return cmd
+
+
+def guarded_launcher_message(name):
+    return (f"{name} requires the qualified guarded PACE Inkling launcher. "
+            "Generic serving does not apply its worker and kernel policy.")
+
+
+def generic_launch_error(name, item):
+    if item.get("smoke_mode", "generic") != "generic":
+        return guarded_launcher_message(name)
+    return None
+
+
+def check_legacy_launch_source(source):
+    """Check a raw vLLM model identifier or local directory before launch."""
+    for name, item in registry()["models"].items():
+        if source in (name, item["model_id"], item.get("served_model_name")):
+            error = generic_launch_error(name, item)
+            if error:
+                raise ValueError(error)
+            break
+
+    for alias, item in json.loads(PACE_REGISTRY.read_text()).items():
+        if item["runtime"] == "inkling" and source in (alias, item["repo"]):
+            raise ValueError(guarded_launcher_message(source))
+
+    # A raw path can point to Inkling under a different directory or symlink.
+    # Stock and Unbound share this guarded architecture and checkpoint config.
+    try:
+        config = json.loads((Path(source) / "config.json").read_text())
+    except (OSError, ValueError):
+        return  # The existing launcher handles missing or malformed checkpoints.
+    if isinstance(config, dict) and config.get("model_type") == "inkling2_loop":
+        raise ValueError(guarded_launcher_message(source))
 
 
 def validate_checkpoint(name, path):
@@ -90,9 +140,12 @@ def validate_checkpoint(name, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["list", "path", "tp", "check", "command", "serve"])
+    parser.add_argument("action", choices=["list", "path", "tp", "check", "launch-check", "command", "serve"],
+                        help="command prints arguments for inspection; launch-check validates generic launch eligibility")
     parser.add_argument("--model")
     parser.add_argument("--model-path")
+    parser.add_argument("--launch-source", action="append", default=[],
+                        help="raw model ID or local path for launch-check; repeat for multiple sources")
     parser.add_argument("--served-name")
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--host", default="0.0.0.0")
@@ -104,10 +157,23 @@ def main():
     if args.action == "list":
         print(json.dumps(registry(), indent=2))
         return
-    if not args.model:
-        parser.error("--model is required")
     try:
+        if args.action == "launch-check":
+            if not args.model and not args.launch_source:
+                raise ValueError("launch-check requires --model or --launch-source")
+            if args.model:
+                error = generic_launch_error(args.model, profile(args.model))
+                if error:
+                    raise ValueError(error)
+            for source in args.launch_source:
+                check_legacy_launch_source(source)
+            return
+        if not args.model:
+            raise ValueError("--model is required")
         item = profile(args.model)
+        launch_error = generic_launch_error(args.model, item)
+        if args.action == "serve" and launch_error:
+            raise ValueError(launch_error)
         path = args.model_path or model_path(args.model)
         if args.action == "path":
             print(path)
@@ -124,8 +190,14 @@ def main():
             cmd = command(args.model, path, args.served_name, args.port, args.host, args.tp,
                           args.max_len, args.enforce_eager)
             if args.action == "command":
-                print(shlex.join(cmd))
+                if launch_error:
+                    print(f"# Inspection only. {launch_error}")
+                    # Keep every line a comment, even if an argument contains a newline.
+                    print("# " + shlex.join(cmd).replace("\n", "\\n"))
+                else:
+                    print(shlex.join(cmd))
                 return
+            check_legacy_launch_source(path)
             if not os.getenv("SLURM_JOB_ID"):
                 raise ValueError("serve requires a Slurm GPU allocation")
             devices = [d for d in os.getenv("CUDA_VISIBLE_DEVICES", "").split(",") if d and d != "-1"]

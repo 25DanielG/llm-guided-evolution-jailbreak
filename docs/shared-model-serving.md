@@ -1,5 +1,11 @@
 # Shared models on PACE ICE
 
+Model facts, measured memory and qualification status are in the
+[model inventory](../run_tools/model-inventory.md). Choose GPUs with the
+[hardware allocation procedure](../run_tools/hardware-allocation-procedure.md).
+Status and memory statements below are dated November 2026 and predate that
+inventory; where they differ, the inventory's cited evidence applies.
+
 For the latest prerequisite observations, blocked installation attempt, bounded
 GPU acceptance scripts and strict overnight recovery, see the
 [deployment validation report](deployment-validation-2026-11-11.md) and

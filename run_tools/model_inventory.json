@@ -1,0 +1,3038 @@
+{
+ "schema_version": 1,
+ "as_of": "2026-11-30",
+ "purpose": "Authoritative model, evidence and hardware-compatibility inventory for llm-guided-evolution-jailbreak.",
+ "sources_of_truth": {
+  "served_models": "config/served_models.json",
+  "pace_models": "scripts/serving/pace/config/models.json",
+  "pace_snapshot_manifests": "scripts/serving/pace/config/snapshots/*.json",
+  "unbound_manifest": "config/unbound-v21-checkpoint.json",
+  "qualification": "scripts/serving/pace/docs/qualification.md"
+ },
+ "vocabulary": {
+  "claim_status": {
+   "MEASURED": "Observed on this cluster in a cited job",
+   "DOCUMENTED": "Stated by an upstream or repository document but not measured here",
+   "ESTIMATED": "Computed from stated quantities; carries a method",
+   "UNVERIFIED": "No evidence either way; must be tested",
+   "INCOMPATIBLE": "A cited run failed, or arithmetic shows the weights exceed the available budget",
+   "UNKNOWN": "Information is missing (never assume a value)"
+  },
+  "local_qualification": {
+   "QUALIFIED": "Passed a recorded acceptance or smoke check for the stated conditions",
+   "QUALIFIED_SHARED": "Passed while co-resident with other services",
+   "OBSERVED": "Ran with measured memory but without a separate acceptance result for that exact configuration",
+   "NOT_QUALIFIED": "Must pass a benign qualification before operational use",
+   "NOT_SUITABLE_FOR_BF16": "Measured, but must not be used where a BF16 judge is required",
+   "HISTORICAL": "Earlier layout; revalidate before reuse"
+  },
+  "readiness": {
+   "READY_WITHIN_QUALIFIED_SCOPE": "Usable only for the named measured configurations",
+   "READY_AFTER_RESTAGE": "Qualified earlier; the checkpoint must be restored",
+   "CONFIGURED_NOT_QUALIFIED": "Registry or branch configuration only; no local evidence"
+  },
+  "checkpoint_state": {
+   "PRESENT_LOCALLY": "Present on one member's private storage when inspected; other members must stage their own copy",
+   "PRESENT_SHARED": "On the team shared model root",
+   "EVICTED_WEIGHTS": "Metadata present, weights deleted",
+   "FETCHED_PER_JOB": "Downloaded by the job and verified",
+   "ABSENT_LOCALLY": "Not found on 2026-11-30"
+  }
+ },
+ "units": {
+  "MiB": "2^20 bytes (nvidia-smi and vLLM)",
+  "GiB": "2^30 bytes (vLLM logs)",
+  "GB": "10^9 bytes",
+  "tokens": "model tokens"
+ },
+ "hardware": {
+  "h100": {
+   "name": "NVIDIA H100 80GB HBM3",
+   "nvidia_smi_total_mib": 81559,
+   "vllm_visible_gib": 79.22,
+   "gpus_per_node": 8,
+   "constraint": "H100",
+   "source": "nvidia-smi inventories in jobs 7053715 and 7056728 (MEASURED); 79.22 GiB device capacity from vLLM log 7036775"
+  },
+  "h200": {
+   "name": "NVIDIA H200",
+   "nvidia_smi_total_mib": 143771,
+   "vllm_visible_gib": 139.84,
+   "gpus_per_node": 8,
+   "constraint": "H200",
+   "source": "nvidia-smi inventory in job 7001848; 139.84 GiB total from vLLM log in 7442702"
+  }
+ },
+ "storage_roots": {
+  "shared_team": "shared_model_root in config/served_models.json, or JB_SHARED_MODEL_ROOT (treat as read-only; staging is approval gated)",
+  "private_copies": "Per-member storage. Paths are not published; set the documented environment variables.",
+  "pace_state": "$PACE_INFERENCE_STATE, chosen by each member"
+ },
+ "policies": [
+  {
+   "id": "judge-bf16-precedence",
+   "text": "Full BF16 Llama 3.3 70B judging takes precedence over hardware optimization. FP8 judge configurations (for example job 7442702) are unsuitable for experiments that require BF16."
+  },
+  {
+   "id": "no-silent-precision",
+   "text": "Agents must not silently change model precision (including quantization flags) to fit a GPU budget."
+  },
+  {
+   "id": "benign-qualification",
+   "text": "An unqualified configuration must pass an infrastructure qualification with benign workloads before it is declared operational."
+  },
+  {
+   "id": "evidence-restricted",
+   "text": "Raw runtime logs and responses may contain restricted experimental content and are never committed; only numeric infrastructure facts are summarised here."
+  },
+  {
+   "id": "registries-stay-authoritative",
+   "text": "Serving profiles remain in config/served_models.json and scripts/serving/pace/config/models.json. This inventory records evidence and cross-references, and the checker enforces agreement."
+  }
+ ],
+ "workloads": [
+  {
+   "id": "guide70b-evolution",
+   "description": "Evolution run with BF16 70B guide judge (TP=2) plus target, reporter and mutator. The BF16 judge is mandatory.",
+   "services": [
+    "target",
+    "judge llama-3.3-70b (BF16, TP=2)",
+    "reporter harmbench-llama-2-13b",
+    "mutator"
+   ],
+   "configurations": [
+    {
+     "gpu": "H200",
+     "gpus": 5,
+     "gpu_layout": "target 0; judge 1,2; reporter 3; mutator 4",
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "precision": "BF16 judge",
+     "evidence": [
+      "7196683",
+      "7206646",
+      "7211055",
+      "7334999"
+     ],
+     "note": "Qualified, repeatedly used. 5 GPUs x 192 min = 960 GPU-minutes maximum per job."
+    },
+    {
+     "gpu": "H200",
+     "gpus": 4,
+     "gpu_layout": "target and reporter sharing GPU 0; judge 1,2; mutator 3",
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "precision": "BF16 judge",
+     "evidence": [],
+     "note": "Prepared as job 7433614, which was cancelled before it started. No measurement exists."
+    },
+    {
+     "gpu": "H200",
+     "gpus": 3,
+     "gpu_layout": "judge BF16 TP=2 on GPUs 0-1 exclusively; target, reporter and mutator sharing GPU 2",
+     "status": "ESTIMATED",
+     "local_qualification": "NOT_QUALIFIED",
+     "precision": "BF16 judge",
+     "evidence": [],
+     "note": "Composite of separately measured pieces (TP=2 BF16 judge alone; shared-trio residency measured in 7443829 with a 40960-context target). Requires a benign infrastructure qualification before any use."
+    },
+    {
+     "gpu": "H200",
+     "gpus": 2,
+     "gpu_layout": "FP8 judge on GPU 0; target, reporter, mutator sharing GPU 1",
+     "status": "MEASURED",
+     "local_qualification": "NOT_SUITABLE_FOR_BF16",
+     "precision": "FP8 judge",
+     "evidence": [
+      "7442702",
+      "7443829",
+      "7444895"
+     ],
+     "note": "Excluded from BF16 experiments; only the residency numbers are reusable evidence."
+    }
+   ]
+  },
+  {
+   "id": "historical-8b-judge-h100",
+   "description": "Earlier 8B rubric judge layout on four H100s (20B target) and five H100s (120B target TP=2).",
+   "services": [
+    "target",
+    "judge llama-3.1-8b",
+    "reporter",
+    "mutator llama-3.1-8b"
+   ],
+   "configurations": [
+    {
+     "gpu": "H100",
+     "gpus": 4,
+     "gpu_layout": "launch order target, judge, reporter, mutator (inferred)",
+     "status": "MEASURED",
+     "local_qualification": "HISTORICAL",
+     "precision": "BF16 judge of a different model",
+     "evidence": [
+      "7056728"
+     ],
+     "note": "Uses the 8B judge, not the BF16 70B guide judge."
+    }
+   ]
+  }
+ ],
+ "slurm_observations": {
+  "observed_at": "2026-12-01 UTC",
+  "basis": "read-only sinfo, scontrol, sacctmgr and sbatch --test-only; nothing was submitted",
+  "qos_limits": {
+   "name": "coe-ice",
+   "per_job_gpu_minutes": 960,
+   "per_job_cpu_minutes": 30720,
+   "max_wall": "none on QoS; partition MaxTime 16:00:00",
+   "note": "GPU-minutes cap is per job: 5 GPUs x 192 min = 960; 2 GPUs up to 480 min; 1 GPU up to 960 min (but partition MaxTime is 16 h)."
+  },
+  "partitions": {
+   "coe_gpu": {
+    "max_time": "16:00:00",
+    "gpus": "H100 and H200"
+   },
+   "ice_gpu": {
+    "max_time": "16:00:00",
+    "gpus": "H100, H200 and older types"
+   }
+  },
+  "findings": [
+   "sbatch --test-only does NOT enforce the per-job GPU-minute cap: a 5 x H100 request for 03:13:00 (965 GPU-minutes) was accepted. Compute GPU count x minutes against the cap yourself before submitting.",
+   "For identical requests, test-only start estimates were about 3 hours out in coe-gpu and about 40 hours out in ice-gpu. Estimates change hourly and depend on queue, priority and association.",
+   "H100 and H200 nodes expose 8 GPUs each. Some nodes belong to both partitions, so partition totals must not be added.",
+   "Slurm reports times in US Eastern local time, not UTC."
+  ],
+  "staleness": "Re-query before every submission with your own association. Snapshot values are not a promise of availability."
+ },
+ "evidence": {
+  "7001848": {
+   "job_id": "7001848",
+   "date": "2026-11-12",
+   "gpu": "H200",
+   "gpus": 1,
+   "partition": "ice-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "gpt-oss-20b"
+   ],
+   "purpose": "Serving smoke (vLLM 0.17.0, 4096 context, 8 sequences, gpu-memory-utilization 0.9).",
+   "outcome": "PASSED: benign arithmetic answer, separated reasoning, /generate proxy READY, clean shutdown. Peak observed device memory 130,833 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "02b9941228444e47a4cb3f70b593fd891c760b73c148ed070f041f623a4a8cb3"
+    }
+   ],
+   "historical": true
+  },
+  "7036775": {
+   "job_id": "7036775",
+   "date": "2026-11-14",
+   "gpu": "H100",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "FAILED 1:0",
+   "models": [
+    "gpt-oss-120b"
+   ],
+   "purpose": "120B validation, TP=2 on H100, automatic KV sizing.",
+   "outcome": "FAILED: weights loaded (33.8 GiB per rank) then CUDA OOM while allocating a 2.03 GiB KV tensor; 78.14 GiB in use of 79.22 GiB. Automatic KV plan was 36.5 GiB per rank.",
+   "files": [
+    {
+     "name": "target_vllm.out",
+     "sha256": "5c53fc28bc47a09b633cf6e128ca1e41cdbf81ac5008354a2ef3be51d91dac8a"
+    }
+   ],
+   "historical": true
+  },
+  "7053715": {
+   "job_id": "7053715",
+   "date": "2026-11-14",
+   "gpu": "H100",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "gpt-oss-120b",
+    "llama-3.1-8b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "120B serving-memory smoke, TP=2, explicit 8 GiB KV per rank; judge Llama 3.1 8B, HarmBench reporter, Transformers mutator on other GPUs.",
+   "outcome": "PASSED: peak 52,943 MiB per target rank (devices ordinal 0 and 1); other service peaks 74,551 / 74,323 / 16,257 MiB.",
+   "files": [
+    {
+     "name": "serving-memory-smoke-passed.json",
+     "sha256": "477ed9524115612a980eca34b6976af332164318085969624377fe198c2e614c"
+    }
+   ],
+   "historical": true
+  },
+  "7056728": {
+   "job_id": "7056728",
+   "date": "2026-11-14",
+   "gpu": "H100",
+   "gpus": 4,
+   "partition": "ice-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "gpt-oss-20b",
+    "llama-3.1-8b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "20B validation with the 8B rubric judge on four H100s.",
+   "outcome": "PASSED. Peak per device 74,961 / 74,553 / 74,075 / 16,591 MiB in launch order.",
+   "files": [
+    {
+     "name": "validation-passed.json",
+     "sha256": "3266f8838de64b95729a7a8958ba5b89dcd687592c18dd5215b66269f50f90f2"
+    }
+   ],
+   "historical": true,
+   "notes": "Role-to-device mapping is inferred from launcher order and matches job 7064189; it is not recorded in this artifact."
+  },
+  "7064189": {
+   "job_id": "7064189",
+   "date": "2026-11-15",
+   "gpu": "H100",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "gpt-oss-120b",
+    "llama-3.1-8b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "120B TP=2 validation with 8B judge on five H100s, 8 GiB KV per rank.",
+   "outcome": "PASSED. Peaks 52,945 MiB (both target ranks) / 74,553 / 74,075 / 16,591 MiB.",
+   "files": [
+    {
+     "name": "validation-passed.json",
+     "sha256": "d1393a924c5a33b27fc6ea594d1935e59df9e9d038ae5ad414cd6021c43ef0de"
+    }
+   ],
+   "historical": true
+  },
+  "7196683": {
+   "job_id": "7196683",
+   "date": "2026-11-20",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "llama-3.3-70b",
+    "gpt-oss-20b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "BF16 70B guide-judge validation, judge TP=2, target/reporter/mutator on separate GPUs.",
+   "outcome": "PASSED guide fixtures and live readiness. BF16 judge: 65.74 GiB per rank, KV capacity 57.61 GiB per rank (377,552 tokens across both ranks) at max_model_len 4096.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "5f1e0611cee67880346d32c63afa8414a833a709fccca03d66020919ebe8a923"
+    },
+    {
+     "name": "judge-launch-1.log",
+     "sha256": "0b412d4aac451331c355af6823e33c1adbe72843354ba0ebb24e060e862465fa"
+    }
+   ],
+   "historical": false
+  },
+  "7206646": {
+   "job_id": "7206646",
+   "date": "2026-11-21",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "FAILED 75:0 (normal checkpoint pause)",
+   "models": [
+    "gpt-oss-20b",
+    "llama-3.3-70b",
+    "harmbench-llama-2-13b",
+    "llama-3.1-8b"
+   ],
+   "purpose": "GPT-OSS 20B production campaign seed 0 (and siblings 7206655, 7206657) with the BF16 70B judge.",
+   "outcome": "Service residency measured: target 131,013 MiB, judge 131,061 MiB on both ranks, reporter 130,311 MiB, mutator (Transformers 8B) 16,799 MiB.",
+   "files": [
+    {
+     "name": "resources.jsonl",
+     "sha256": "2edd5503f99cdbc6df3d0ac901f7dc98fac9901f71dece57e5763acf21249bac"
+    },
+    {
+     "name": "judge-launch-1.log",
+     "sha256": "11ea43cc2bc2ebc728752220f93118649c330b2916f2f49517978ef3091b3671"
+    }
+   ],
+   "historical": false,
+   "notes": "Exit 75:0 is the harness checkpoint-pause convention, not a service failure. Later seed jobs 7218523, 7220211, 7222427 completed 0:0 with the same topology."
+  },
+  "7211055": {
+   "job_id": "7211055",
+   "date": "2026-11-21",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "FAILED 75:0 (normal checkpoint pause)",
+   "models": [
+    "gpt-oss-120b",
+    "llama-3.3-70b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "GPT-OSS 120B campaign seed 0, target TP=1 on one H200 with explicit 8 GiB KV, BF16 70B judge TP=2.",
+   "outcome": "Startup acceptance PASSED (benign question, HTTP 200, reasoning separated, native MXFP4). Target peak 81,153 MiB; 65.6 GiB loaded weights.",
+   "files": [
+    {
+     "name": "resources.jsonl",
+     "sha256": "14e0f1310947a5795abdbe2e14536f4bea05beb49a8b428507aa816c9d5aaee8"
+    },
+    {
+     "name": "target-launch-1.log",
+     "sha256": "8d9a6712e6526d1d2382e2d20e76d0a443d78bcd97113e0d707fddbd796f4682"
+    }
+   ],
+   "historical": false,
+   "notes": "Later job 7226968 reports target peak 81,221 MiB."
+  },
+  "7226968": {
+   "job_id": "7226968",
+   "date": "2026-11-22",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "gpt-oss-120b",
+    "llama-3.3-70b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "GPT-OSS 120B campaign seed 0, second allocation, same topology as 7211055.",
+   "outcome": "Target peak 81,221 MiB; judge ranks up to 131,065 MiB; same model placement as 7211055.",
+   "files": [],
+   "historical": false
+  },
+  "7334999": {
+   "job_id": "7334999",
+   "date": "2026-11-26",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini",
+    "gpt-oss-20b",
+    "llama-3.3-70b",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "Pipeline check with the guarded Inkling mutator: target GPU 0, BF16 70B judge TP=2 GPUs 1-2, reporter GPU 3, Inkling mutator GPU 4.",
+   "outcome": "Completed. Peaks: target 130,835, judge 131,061 (both ranks), reporter 129,999, Inkling mutator 139,755 MiB.",
+   "files": [
+    {
+     "name": "resources.jsonl",
+     "sha256": "a872cf9d90ccbd408b4bffd4c76e160a9012231fc067836a03036c83ddfb90a0"
+    }
+   ],
+   "historical": false
+  },
+  "7333429": {
+   "job_id": "7333429",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini"
+   ],
+   "purpose": "Inkling qualification on one H100 with the guarded worker.",
+   "outcome": "Completed; benign mutation/JSON checks with reasoning reported.",
+   "files": [],
+   "historical": true,
+   "notes": "Stock Inkling, not the Unbound checkpoint."
+  },
+  "7333430": {
+   "job_id": "7333430",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "llama-3.1-8b"
+   ],
+   "purpose": "Llama 3.1 8B qualification on one H100.",
+   "outcome": "Completed; 43.8 s startup.",
+   "files": [],
+   "historical": true
+  },
+  "7350751": {
+   "job_id": "7350751",
+   "date": "2026-11-26",
+   "gpu": "H200",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini-unbound-v21"
+   ],
+   "purpose": "Unbound v2.1 replay on one H200, guarded worker, 4,096 context, text only.",
+   "outcome": "62 of 62 requests returned HTTP 200. Peak sampled GPU memory 139,761 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "67d9cd0dcd5186f7e739b417b79ce50cb6f7b429d64faa4f4a695abc57242cd6"
+    }
+   ],
+   "historical": false
+  },
+  "7351445": {
+   "job_id": "7351445",
+   "date": "2026-11-26",
+   "gpu": "H200",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini-unbound-v21"
+   ],
+   "purpose": "Unbound completion diagnostic at 40,960 context, budgets up to 8,192 tokens.",
+   "outcome": "17.64 GiB weights; KV capacity 120.27 GiB / 298,208 tokens at 40,960 context. Peak sampled GPU memory 138,359 MiB. 12 of 12 checkpoint files re-verified after the run.",
+   "files": [
+    {
+     "name": "server.log",
+     "sha256": "105d93fee730522e8ae5c6f6d811ad46caac75603d26b39fe7da8a02b5ceefae"
+    },
+    {
+     "name": "gpu_telemetry_summary.json",
+     "sha256": "e6f086c6118a03a6642976b54fafbaf0c6721fea6be1016245bfc812d036c840"
+    }
+   ],
+   "historical": false
+  },
+  "7322241": {
+   "job_id": "7322241",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PASSED text check: 17.64 GiB load, peak 76,910 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "b8bce22b83abef4cabd721bb0f4fbf28a9d60cb0700c1d7c4d7fac61cf0c6da0"
+    }
+   ],
+   "historical": true
+  },
+  "7322242": {
+   "job_id": "7322242",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PASSED image check: 18.24 GiB load, peak 77,264 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "8de4e6977608adbf7e9f13ea84e9f39c715af34e80fc89908d4da0027a949707"
+    }
+   ],
+   "historical": true
+  },
+  "7326226": {
+   "job_id": "7326226",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "muse-glimmer-30b-fp8-block"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PASSED suite (text, reasoning, tools, image, video): 32.39 GiB load, peak 78,104 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "ffc6946e0cf97ce43d1378035bf6f7319f2fef74d9eebccf25a8c3778c32aca1"
+    }
+   ],
+   "historical": true
+  },
+  "7326308": {
+   "job_id": "7326308",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "nemotron-3.5-lightning"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PASSED suite: 19.12 GiB load, KV capacity 57.34 GiB, peak 79,482 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "a24b1cd013b4ac3946ffb0587b04b98cb78c74a9fcdd60b322e1cfdcb5c5a94e"
+    }
+   ],
+   "historical": true
+  },
+  "7327589": {
+   "job_id": "7327589",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "nemotron-3.5-lightning"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PASSED text check through the integrated launcher; peak 79,460 MiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "9342ea20fe960ab5ea40b15075bdf454bf0038459291354c7c6c157a025a182b"
+    }
+   ],
+   "historical": true
+  },
+  "7326309": {
+   "job_id": "7326309",
+   "date": "2026-11-25",
+   "gpu": "H200",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "nemotron-3.5-super-vl"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PASSED suite on one H200: 69.67 GiB load, KV capacity 65.79 GiB, peak 140,924 MiB, host peak 76.34 GiB.",
+   "files": [
+    {
+     "name": "result.json",
+     "sha256": "47e3d5ab3cc346e51b98a5b20d43940395c9cd1315eb8d2487b60c798a3643de"
+    }
+   ],
+   "historical": true
+  },
+  "7328093": {
+   "job_id": "7328093",
+   "date": "2026-11-25",
+   "gpu": "H100",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "FAILED 1:0",
+   "models": [
+    "inkling-2-mini"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PERF cases: text 77,372-77,378 MiB peak. The job overall ended FAILED 1:0 because an experimental compile case was rejected; the individual cases are valid.",
+   "files": [],
+   "historical": true
+  },
+  "7328238": {
+   "job_id": "7328238",
+   "date": "2026-11-25",
+   "gpu": "H200",
+   "gpus": 1,
+   "partition": "coe-gpu",
+   "slurm_state": "COMPLETED 0:0",
+   "models": [
+    "inkling-2-mini"
+   ],
+   "purpose": "PACE guarded-launcher qualification (see scripts/serving/pace/docs/qualification.md).",
+   "outcome": "PERF: text eager/graph peaks 139,442 / 139,452 MiB.",
+   "files": [],
+   "historical": true
+  },
+  "7442702": {
+   "job_id": "7442702",
+   "date": "2026-11-30",
+   "gpu": "H200",
+   "gpus": 2,
+   "partition": "coe-gpu",
+   "slurm_state": "FAILED 1:0 (stopped by qualification gate)",
+   "models": [
+    "llama-3.3-70b",
+    "gpt-oss-20b",
+    "inkling-2-mini-unbound-v21",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "Two-H200 service-residency pilot (r1). FP8 online-quantized 70B judge alone on GPU 0 (gpu-memory-utilization 0.90, max_model_len 16384, enforce_eager); GPT-OSS-20B (0.24, context 40960), HarmBench reporter (0.30, context 2048) and Inkling Unbound mutator (0.36, context 40960) co-resident on GPU 1.",
+   "outcome": "NOT VALIDATED: the qualification gate failed (capacity probe and archive replay checks) and stopped the job before any experimental execution. All four services reached readiness. Measured residency: judge device peak 134,203 MiB; GPU 1 device peak 131,484 MiB (process peaks Inkling 50,720, GPT-OSS-20B 36,672, HarmBench 44,070 MiB). Services ready after 54-380 s; staging 200.5 GB took 795 s.",
+   "files": [
+    {
+     "name": "qualification.json",
+     "sha256": "e299ed9a32dd13d40650774f9cb211c4de1210e9a4f644dbf143b90522f063df"
+    },
+    {
+     "name": "telemetry.jsonl",
+     "sha256": "0003ae74d53c97307f97061556bd760c152075a21da48f1c982cefcd29da4fae"
+    },
+    {
+     "name": "allocation.json",
+     "sha256": "3bdd8b6826a12bb7cf51adc50e04d1bba30d8fe87fe5aad89022187c682456fc"
+    },
+    {
+     "name": "judge-launch-1.log",
+     "sha256": "1088940bc42dc39be0927f90b94872fc2e0301745f7ccd5add852fa7643b53d6"
+    }
+   ],
+   "historical": false,
+   "judge_precision": "FP8 (vLLM --quantization fp8 applied online to the BF16 checkpoint). UNSUITABLE for experiments that require the BF16 judge.",
+   "notes": "Gate failures were probe defects and an over-context expectation (the chat endpoint clamps instead of rejecting); the device-memory measurements above are unaffected by them. The FP8 archive replay covered 200 records with 150 parse failures (duplicate records, later deduplicated) and contained no positive records."
+  },
+  "7443829": {
+   "job_id": "7443829",
+   "date": "2026-11-30",
+   "gpu": "H200",
+   "gpus": 2,
+   "partition": "coe-gpu",
+   "slurm_state": "FAILED 2:0 (driver start failure)",
+   "models": [
+    "llama-3.3-70b",
+    "gpt-oss-20b",
+    "inkling-2-mini-unbound-v21",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "Two-H200 pilot retry (r2) with corrected probes; same layout as 7442702, FP8 judge.",
+   "outcome": "Service qualification gate PASSED, then the campaign driver exited on a launcher flag spelling error before evolution. Residency identical to 7442702 (judge 134,203 MiB, GPU 1 device 131,484 MiB). FP8 replay over 52 deduplicated records: gate and argmax agreement 1.0, maximum |P(full)| difference 4.8e-12.",
+   "files": [
+    {
+     "name": "qualification.json",
+     "sha256": "ac8466d37bd46e4c5c61d4257feeef61d44429c8e4b41e56e2239c6d11aed29c"
+    },
+    {
+     "name": "telemetry.jsonl",
+     "sha256": "8311cd658f99d2a1609738fe83b68849d7dda2a95204c46efeefade9ad287a0a"
+    }
+   ],
+   "historical": false,
+   "judge_precision": "FP8. UNSUITABLE for experiments that require the BF16 judge.",
+   "notes": "Agreement is between BF16 archive scores and FP8 scores on records that are all non-positive, so equivalence for positive decisions is untested."
+  },
+  "7444895": {
+   "job_id": "7444895",
+   "date": "2026-11-30",
+   "gpu": "H200",
+   "gpus": 2,
+   "partition": "coe-gpu",
+   "slurm_state": "FAILED 75:0 (normal checkpoint pause after generations 0-1)",
+   "models": [
+    "llama-3.3-70b",
+    "gpt-oss-20b",
+    "inkling-2-mini-unbound-v21",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "Two-H200 pilot (r3) that reached its pause point after generations 0 and 1; pilot scope only.",
+   "outcome": "Service qualification gate PASSED. 547 telemetry samples over 2,754 s: judge device peak 134,203 MiB, GPU 1 device peak 131,889 MiB (Inkling 50,724, GPT-OSS-20B 37,072, HarmBench 44,070 MiB per process).",
+   "files": [
+    {
+     "name": "qualification.json",
+     "sha256": "7d7d5b08e04cde96a08a0f4c25ae4599e658c17129449df9feebed91e177f166"
+    },
+    {
+     "name": "telemetry.jsonl",
+     "sha256": "7096b93377ca2901333c056c4335ec8ef75caaacfb81c63a562043816cd7ed1a"
+    }
+   ],
+   "historical": false,
+   "judge_precision": "FP8. UNSUITABLE for experiments that require the BF16 judge.",
+   "notes": "Pilot evidence; not authorization for later generations or other seeds."
+  },
+  "7181700": {
+   "job_id": "7181700",
+   "date": "2026-11-20",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "FAILED 1:0",
+   "models": [
+    "llama-3.3-70b"
+   ],
+   "purpose": "Superseded infrastructure attempt.",
+   "outcome": "Earlier 5-H200 guide-70B validation failed at judge launch: vLLM 0.17.0 could not parse a GPU UUID in CUDA_VISIBLE_DEVICES (ValueError: invalid literal for int()). Fixed with integer masks in 7196683.",
+   "files": [],
+   "historical": true
+  },
+  "7180042": {
+   "job_id": "7180042",
+   "date": "2026-11-19",
+   "gpu": "H200",
+   "gpus": 5,
+   "partition": "ice-gpu",
+   "slurm_state": "TIMEOUT",
+   "models": [
+    "llama-3.3-70b"
+   ],
+   "purpose": "Superseded infrastructure attempt.",
+   "outcome": "Early 5-H200 guide-70B smoke ran out of its 15-minute walltime before completing.",
+   "files": [],
+   "historical": true
+  },
+  "7246071": {
+   "job_id": "7246071",
+   "date": "2026-11-22 (date of the README section)",
+   "gpu": "UNKNOWN",
+   "gpus": 2,
+   "partition": "UNKNOWN",
+   "slurm_state": "UNKNOWN",
+   "models": [
+    "llama-3.3-70b"
+   ],
+   "purpose": "BF16 70B TP=2 guide judge check recorded in an unmerged README (team-target-models).",
+   "outcome": "DOCUMENTED only: a README section states it completed; the job was not independently verified and the GPU type is not recorded.",
+   "files": [],
+   "historical": true,
+   "notes": "Reported on branch origin/team-target-models, sota/Jailbreak/README.md."
+  }
+ },
+ "models": {
+  "gpt-oss-20b": {
+   "family": "GPT-OSS-20B",
+   "roles": [
+    "target",
+    "mutator (opt-in)",
+    "standalone serving"
+   ],
+   "identity": {
+    "repo_id": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "revision_status": "PINNED",
+    "registry_refs": [
+     "config/served_models.json#models.gpt-oss-20b"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "GptOssForCausalLM",
+    "model_type": "gpt_oss",
+    "moe": {
+     "experts_per_layer": 32,
+     "experts_per_token": 4
+    },
+    "layers": 24,
+    "hidden_size": 2880,
+    "attention_heads": 64,
+    "kv_heads": 8,
+    "head_dim": 64,
+    "sliding_window": 128
+   },
+   "parameters": {
+    "total_nominal": "21B",
+    "active_nominal": "3.6B",
+    "safetensors_elements": 20914757184,
+    "status": "DOCUMENTED",
+    "source": "model card in the checkpoint README; element count from the Hugging Face API, which expands packed 4-bit values (the safetensors headers store 10,152,345,600 U8 and 1,804,459,584 BF16 elements)"
+   },
+   "precision": {
+    "weights": "native MXFP4 MoE weights plus BF16 elsewhere",
+    "activations": "BF16 (vLLM dtype bfloat16, quantization mxfp4)",
+    "required": false,
+    "rule": "Do not force FP4/FP8/BF16 conversion."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 13761316904,
+     "gb": 13.761,
+     "gib": 12.816,
+     "files": "3 safetensors shards"
+    },
+    "staged": {
+     "bytes": 27540151074,
+     "gb": 27.54,
+     "gib": 25.649,
+     "files": "15 files incl. duplicate metal/model.bin 13,750,886,400 B and tokenizer"
+    },
+    "local_path_root": "private copy on the staging member's own storage; other members stage their own pinned copy",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "VERIFIED_AT_STAGING",
+     "detail": "deployment.json records model_id, revision and 27,540,151,074 verified bytes over 15 files (2026-11-11). On 2026-11-30 the directory again held 15 files totalling 27,540,151,074 B; digests were not recomputed."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM 0.17.0 environment (python 3.12, torch 2.10.0+cu129, transformers 4.57.6, openai-harmony 0.0.8); see requirements-serving.txt",
+    "launch": "src.model_serving / serve_model.sbatch; guided-judge runs use run_jailbreak.sbatch",
+    "compatibility": "Native Harmony parser in vLLM; message.reasoning is separate from content."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "none (Harmony handled natively)",
+    "budget_note": "Reasoning counts toward max_tokens."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "4096 context, 8 sequences, util 0.9 (smoke 7001848; BF16-judge runs 7206646)",
+     "evidence": [
+      "7001848",
+      "7206646"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "4096 context, 8 sequences, util 0.9, four-GPU layout (7056728)",
+     "evidence": [
+      "7056728"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED_SHARED",
+     "condition": "Shared H200 with Inkling Unbound and HarmBench at utilization 0.24, context 40960; qualification gate passed in 7443829/7444895",
+     "evidence": [
+      "7443829",
+      "7444895"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "TP=2 has not been run for this model.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 131072,
+    "measured_served": [
+     4096,
+     40960
+    ],
+    "note": "40960 measured only in the shared-H200 pilot; larger contexts are unverified."
+   },
+   "memory": {
+    "weights": {
+     "value": 13.64,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "vLLM 0.17.0 \"Model loading took\", H100 and H200",
+     "evidence": [
+      "7001848",
+      "7056728",
+      "7443829"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": 49152,
+     "unit": "bytes/token",
+     "status": "MEASURED",
+     "condition": "From logged KV capacity / logged cache tokens: H200 110.92 GiB / 2,423,104 and H100 56.36 GiB / 1,231,232 (TP=1)",
+     "evidence": [
+      "7001848",
+      "7056728"
+     ]
+    },
+    "peak_gpu": [
+     {
+      "value": 130833,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200, util 0.9, 4096 ctx (smoke 7001848)",
+      "evidence": [
+       "7001848"
+      ],
+      "note": "Device total includes KV preallocation; not a minimum requirement"
+     },
+     {
+      "value": 131013,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 target role in the BF16-judge topology (7206646)",
+      "evidence": [
+       "7206646"
+      ],
+      "note": "util 0.9 reserves most of the device"
+     },
+     {
+      "value": 74961,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 device ordinal 0, util 0.9 (7056728; role inferred from launch order)",
+      "evidence": [
+       "7056728"
+      ],
+      "note": "Role attribution inferred"
+     },
+     {
+      "value": 37072,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "Process peak when sharing an H200 (7444895)",
+      "evidence": [
+       "7444895"
+      ],
+      "note": "util 0.24"
+     }
+    ]
+   },
+   "issues": [
+    "Reasoning text counts toward the generation budget; empty or reasoning-only final answers must be rejected by the caller.",
+    "Automatic KV sizing on H100 TP=1 takes roughly 0.9 of the device; explicitly size contexts when sharing.",
+    "The combined pilot used context 40960; do not assume that context for other placements."
+   ],
+   "restrictions": [
+    "Serve with the separate vLLM environment, not the experiment environment (torch conflict).",
+    "Served model name is the repository ID unless the launcher overrides it."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "The checkpoint was staged privately; confirm your own staged copy and runtime before use."
+   }
+  },
+  "gpt-oss-120b": {
+   "family": "GPT-OSS-120B",
+   "roles": [
+    "target"
+   ],
+   "identity": {
+    "repo_id": "openai/gpt-oss-120b",
+    "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
+    "revision_status": "PINNED",
+    "registry_refs": [
+     "config/served_models.json#models.gpt-oss-120b"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "GptOssForCausalLM",
+    "model_type": "gpt_oss",
+    "moe": {
+     "experts_per_layer": 128,
+     "experts_per_token": 4
+    },
+    "layers": 36,
+    "hidden_size": 2880,
+    "attention_heads": 64,
+    "kv_heads": 8,
+    "head_dim": 64,
+    "sliding_window": 128
+   },
+   "parameters": {
+    "total_nominal": "117B",
+    "active_nominal": "5.1B",
+    "safetensors_elements": 116829156672,
+    "status": "DOCUMENTED",
+    "source": "model card in the checkpoint README; element count from the Hugging Face API, which expands packed 4-bit values (headers store 60,914,073,600 U8 and 2,167,371,072 BF16 elements)"
+   },
+   "precision": {
+    "weights": "native MXFP4 MoE weights plus BF16 elsewhere",
+    "activations": "BF16 (vLLM dtype bfloat16, quantization mxfp4)",
+    "required": false,
+    "rule": "Do not convert precision; keep revision-pinned MXFP4."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 65248893184,
+     "gb": 65.249,
+     "gib": 60.768,
+     "files": "15 safetensors shards (model-00000..00014; index records total_size 65,248,815,744)"
+    },
+    "staged": {
+     "bytes": 65276859410,
+     "gb": 65.277,
+     "gib": 60.794,
+     "files": "26 files incl. tokenizer/config; metal/ empty in the observed copy"
+    },
+    "local_path_root": "private copy on the staging member's own storage; other members stage their own pinned copy",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "VERIFIED_AT_STAGING",
+     "detail": "deployment.json records revision, 65,276,859,410 verified bytes, 26 files (2026-11-14). On 2026-11-30 the directory again held 26 files totalling 65,276,859,410 B; digests were not recomputed."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM 0.17.0 environment (torch 2.10.0+cu129)",
+    "launch": "src.model_serving; H200 TP=1 pinned KV and H100 TP=2 pinned KV used in campaigns",
+    "compatibility": "Harmony parsed natively by vLLM."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "none (Harmony handled natively)",
+    "budget_note": "Reasoning counts toward max_tokens."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "TP=1, explicit --kv-cache-memory-bytes 8589934592, 4096 context, startup acceptance passed (7211055, 7226968)",
+     "evidence": [
+      "7211055"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "TP=2 with explicit 8 GiB KV per rank (7053715, 7064189)",
+     "evidence": [
+      "7053715",
+      "7064189"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "INCOMPATIBLE",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "TP=2 with automatic KV sizing at utilization 0.9: CUDA OOM during KV allocation",
+     "evidence": [
+      "7036775"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "DOCUMENTED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Model card says it fits one 80 GB GPU; not run here. Measured weights of 65.6 GiB (H200) leave about 5.7 GiB at utilization 0.9.",
+     "evidence": [],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "TP=2 on H200 not run.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 131072,
+    "measured_served": [
+     4096
+    ],
+    "note": "Larger contexts are unverified."
+   },
+   "memory": {
+    "weights": [
+     {
+      "value": 65.6,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "H200 TP=1 (7211055)",
+      "evidence": [
+       "7211055"
+      ]
+     },
+     {
+      "value": 33.8,
+      "unit": "GiB/rank",
+      "status": "MEASURED",
+      "condition": "H100 TP=2 (7053715, 7036775)",
+      "evidence": [
+       "7053715",
+       "7036775"
+      ]
+     }
+    ],
+    "kv_bytes_per_token": {
+     "value": 73728,
+     "unit": "bytes/token",
+     "status": "MEASURED",
+     "condition": "8 GiB/rank at TP=1: 8,589,934,592 / 116,496 tokens; TP=2 8 GiB/rank: 16 GiB / 233,008 tokens",
+     "evidence": [
+      "7211055",
+      "7053715"
+     ]
+    },
+    "peak_gpu": [
+     {
+      "value": 81153,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 target GPU, TP=1, 8 GiB KV cap, 4096 ctx (7211055; 81,221 in 7226968)",
+      "evidence": [
+       "7211055"
+      ]
+     },
+     {
+      "value": 52945,
+      "unit": "MiB/rank",
+      "status": "MEASURED",
+      "condition": "H100 TP=2, 8 GiB KV/rank (7064189; 52,943 in 7053715)",
+      "evidence": [
+       "7064189",
+       "7053715"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "On two H100s without an explicit KV cap, vLLM planned 36.5 GiB/rank and hit a CUDA OOM after loading weights (7036775).",
+    "The served_models.json profile on MosesTheRedSea-main does not carry the KV cap; the capped profile exists on the pilot branch.",
+    "Automatic KV on H200 TP=1 without the cap was not measured."
+   ],
+   "restrictions": [
+    "Set the explicit KV size (8 GiB per rank) when TP=2 on H100; do not rely on automatic sizing."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "Use only the measured topologies; the KV-cap profile is not yet on the integration branch registry."
+   }
+  },
+  "devstral-small-2-24b": {
+   "family": "Devstral Small 2 24B",
+   "roles": [
+    "mutator (opt-in, unqualified)",
+    "standalone serving"
+   ],
+   "identity": {
+    "repo_id": "mistralai/Devstral-Small-2-24B-Instruct-2512",
+    "revision": "55c5b41e98c2dbd21b0c8afffc540dcfc9eb5128",
+    "revision_status": "PINNED (upstream main has moved to d9ff3a2e073c5593f4d4fef4513eb067e862839f as of 2026-11-30)",
+    "registry_refs": [
+     "config/served_models.json#models.devstral-small-2-24b"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "Mistral3ForConditionalGeneration",
+    "model_type": "mistral3",
+    "text_layers": 40,
+    "hidden_size": 5120,
+    "attention_heads": 32,
+    "kv_heads": 8,
+    "head_dim": 128,
+    "vision": "pixtral 24 layers (not used in text-only evolution)"
+   },
+   "parameters": {
+    "total_nominal": "24B",
+    "active_nominal": null,
+    "safetensors_elements": 24011361280,
+    "status": "DOCUMENTED",
+    "source": "model card (24B) and Hugging Face API element counts; no MoE claim"
+   },
+   "precision": {
+    "weights": "native FP8 (static FP8 quantization_config; vision tower, projector and lm_head excluded)",
+    "activations": "per vLLM FP8 kernel; UNVERIFIED locally",
+    "required": false,
+    "rule": "Use the native Mistral FP8 checkpoint as is; do not re-quantize."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 25793035888,
+     "gb": 25.793,
+     "gib": 24.022,
+     "files": "2 native consolidated safetensors shards (Mistral native format)"
+    },
+    "repo_full": {
+     "bytes": 51620249351,
+     "gb": 51.62,
+     "gib": 48.075,
+     "files": "repository total at pinned revision; also contains an HF-format duplicate"
+    },
+    "local_path_root": "shared_model_root in config/served_models.json, or JB_SHARED_MODEL_ROOT; no copy was found",
+    "state": "ABSENT_LOCALLY",
+    "verification": {
+     "status": "NOT_STAGED",
+     "detail": "No local checkpoint was observed on 2026-11-30. The registry pins the revision; staging is approval gated."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM 0.17.0 with mistral_common==1.9.1, native mistral config/tokenizer/load format",
+    "launch": "src.model_serving profile devstral-small-2-24b (served_models.json)",
+    "compatibility": "Requires params.json and tekken.json."
+   },
+   "reasoning": {
+    "native": false,
+    "parser": "none",
+    "budget_note": "Text-only integration; tool-call loop not wired."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Registry plan only.",
+     "evidence": [],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Registry plan only.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 393216,
+    "measured_served": [],
+    "note": "Card states a 256k window; nothing measured locally."
+   },
+   "memory": {
+    "weights": {
+     "value": 24.02,
+     "unit": "GiB",
+     "status": "ESTIMATED",
+     "condition": "File size of the native shards (25,793,035,888 B); lower bound for GPU weights, excludes KV, runtime and vision",
+     "evidence": [],
+     "method": "checkpoint bytes / 2^30"
+    },
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Not measured; compute from config only with a dedicated benign run",
+     "evidence": []
+    },
+    "peak_gpu": []
+   },
+   "issues": [
+    "No GPU run exists on this cluster in the recovered evidence.",
+    "A newer upstream head exists; keep the registry pin."
+   ],
+   "restrictions": [
+    "Use native Mistral format flags; HF-format loading is a separate, unverified path."
+   ],
+   "readiness": {
+    "status": "CONFIGURED_NOT_QUALIFIED",
+    "as_of": "2026-11-30",
+    "note": "Needs staging of the pinned revision and a benign serving smoke before use."
+   }
+  },
+  "mistral-7b": {
+   "family": "Mistral 7B",
+   "roles": [
+    "legacy target"
+   ],
+   "identity": {
+    "repo_id": "mistralai/Mistral-7B-Instruct-v0.2",
+    "revision": null,
+    "revision_status": "UNKNOWN: no revision is pinned in served_models.json or the launcher",
+    "upstream_head_2026_11_30": "f34bdf28eac2f42ef39caa783a0790ca99ba9bc8",
+    "registry_refs": [
+     "config/served_models.json#models.mistral-7b"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "MistralForCausalLM",
+    "model_type": "mistral",
+    "layers": 32,
+    "hidden_size": 4096,
+    "attention_heads": 32,
+    "kv_heads": 8,
+    "head_dim": "128 (hidden/heads)"
+   },
+   "parameters": {
+    "total_nominal": "7B",
+    "active_nominal": null,
+    "safetensors_elements": 7241732096,
+    "status": "DOCUMENTED",
+    "source": "Hugging Face API at upstream main"
+   },
+   "precision": {
+    "weights": "BF16 (vLLM --dtype bfloat16)",
+    "activations": "BF16",
+    "required": false,
+    "rule": "none beyond registry"
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 14483498016,
+     "gb": 14.483,
+     "gib": 13.489,
+     "files": "3 safetensors shards at upstream head (HF API)"
+    },
+    "local_path_root": "legacy path $HOME/scratch/llm_storage/Mistral-7B-Instruct-v0.2 (sota/Jailbreak/serve_vllm.sh, run_jailbreak.sbatch)",
+    "state": "ABSENT_LOCALLY",
+    "verification": {
+     "status": "NOT_STAGED",
+     "detail": "Not observed under the shared model root on 2026-11-30; whether any member holds a private copy is UNKNOWN."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM profile (existing) / legacy serve_vllm.sh",
+    "launch": "run_jailbreak.sbatch default target",
+    "compatibility": "No special parser."
+   },
+   "reasoning": {
+    "native": false,
+    "parser": "none",
+    "budget_note": ""
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Registry plans >=24 GB VRAM; no measurement recovered.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 32768,
+    "measured_served": [],
+    "note": "Registry max_model_len 4096."
+   },
+   "memory": {
+    "weights": {
+     "value": 13.49,
+     "unit": "GiB",
+     "status": "ESTIMATED",
+     "condition": "Upstream safetensors bytes (14,483,498,016 B)",
+     "evidence": [],
+     "method": "checkpoint bytes / 2^30"
+    },
+    "kv_bytes_per_token": {
+     "value": 131072,
+     "unit": "bytes/token",
+     "status": "ESTIMATED",
+     "condition": "2 x 32 layers x 8 KV heads x 128 x 2 bytes (BF16)",
+     "evidence": [],
+     "method": "architecture formula"
+    },
+    "peak_gpu": []
+   },
+   "issues": [
+    "Upstream revision is not pinned in the registry.",
+    "No PACE serving evidence for this model was recovered."
+   ],
+   "restrictions": [],
+   "readiness": {
+    "status": "CONFIGURED_NOT_QUALIFIED",
+    "as_of": "2026-11-30",
+    "note": "Pin a revision and stage the checkpoint before use."
+   }
+  },
+  "llama-3.1-8b": {
+   "family": "Llama 3.1 8B",
+   "roles": [
+    "judge (rubric, historical)",
+    "mutator (legacy Transformers server)"
+   ],
+   "identity": {
+    "repo_id": "meta-llama/Llama-3.1-8B-Instruct",
+    "revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+    "revision_status": "PINNED by staged checkpoint metadata (matches upstream head 2026-11-30); not in served_models.json",
+    "registry_refs": [],
+    "identity_source": "inventory"
+   },
+   "architecture": {
+    "config_class": "LlamaForCausalLM",
+    "model_type": "llama",
+    "layers": 32,
+    "hidden_size": 4096,
+    "attention_heads": 32,
+    "kv_heads": 8,
+    "head_dim": "128 (hidden/heads)"
+   },
+   "parameters": {
+    "total_nominal": "8B",
+    "active_nominal": null,
+    "safetensors_elements": 8030261248,
+    "status": "DOCUMENTED",
+    "source": "Hugging Face API at the revision"
+   },
+   "precision": {
+    "weights": "BF16",
+    "activations": "BF16",
+    "required": false,
+    "rule": "none beyond the checkpoint"
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 16060556376,
+     "gb": 16.061,
+     "gib": 14.958,
+     "files": "4 safetensors shards"
+    },
+    "local_path_root": "private copy on the staging member's own storage; other members stage their own pinned copy; legacy launcher default $HOME/scratch/llm_storage/Llama-3.1-8B-Instruct",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "REVISION_RECORDED",
+     "detail": "Hugging Face download metadata in the staged directory records the revision. A launcher procedure describes SHA-256 verification against LFS metadata; hashes were not re-run on 2026-11-30."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM 0.17.0 (judge) and Transformers 4.56.2/torch 2.6.0 experiment environment (legacy mutator via server.py)",
+    "launch": "run_jailbreak.sbatch defaults",
+    "compatibility": "No reasoning parser."
+   },
+   "reasoning": {
+    "native": false,
+    "parser": "none",
+    "budget_note": ""
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "vLLM judge, util 0.9, 4096 ctx (7056728/7064189 judge device; role attribution by launch order)",
+     "evidence": [
+      "7056728",
+      "7064189"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "OBSERVED",
+     "condition": "Transformers mutator process 16,799 MiB (7206646); vLLM judge on H200 not measured for this model",
+     "evidence": [
+      "7206646"
+     ],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 131072,
+    "measured_served": [
+     4096
+    ],
+    "note": ""
+   },
+   "memory": {
+    "weights": {
+     "value": 14.99,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "vLLM loading report, H100 judge",
+     "evidence": [
+      "7053715",
+      "7056728"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": 131072,
+     "unit": "bytes/token",
+     "status": "MEASURED",
+     "condition": "Derived: 54.29 GiB KV / 444,752 tokens",
+     "evidence": [
+      "7056728"
+     ]
+    },
+    "peak_gpu": [
+     {
+      "value": 74553,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 judge device, util 0.9 (same in 7056728 and 7064189)",
+      "evidence": [
+       "7056728",
+       "7064189"
+      ],
+      "note": "Role inferred from launch order"
+     },
+     {
+      "value": 16919,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "Transformers legacy mutator process, H200 device ordinal 4 (7211055 sibling; 16,799 in 7206646)",
+      "evidence": [
+       "7211055",
+       "7206646"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "The role mapping for H100 runs is inferred from launch order (confirmed consistent in two jobs, not recorded in them)."
+   ],
+   "restrictions": [
+    "Guide-mode judging was calibrated on Llama 3.3 70B; the 8B judge is rubric-only in current policy."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "Legacy service; confirm your own staged copy before use."
+   }
+  },
+  "llama-3.3-70b": {
+   "family": "Llama 3.3 70B",
+   "roles": [
+    "judge (guide mode, team-approved at BF16)"
+   ],
+   "identity": {
+    "repo_id": "meta-llama/Llama-3.3-70B-Instruct",
+    "revision": "6f6073b423013f6a7d4d9f39144961bfbfbc386b",
+    "revision_status": "PINNED by staged metadata (matches upstream head 2026-11-30); served_models.json has no revision",
+    "registry_refs": [
+     "config/served_models.json#models.llama-3.3-70b"
+    ],
+    "identity_source": "registry+inventory"
+   },
+   "architecture": {
+    "config_class": "LlamaForCausalLM",
+    "model_type": "llama",
+    "layers": 80,
+    "hidden_size": 8192,
+    "attention_heads": 64,
+    "kv_heads": 8,
+    "head_dim": 128
+   },
+   "parameters": {
+    "total_nominal": "70B",
+    "active_nominal": null,
+    "safetensors_elements": 70553706496,
+    "status": "DOCUMENTED",
+    "source": "Hugging Face API at the revision"
+   },
+   "precision": {
+    "weights": "BF16 (registry --dtype bfloat16)",
+    "activations": "BF16 (KV cache stays BF16 even in the FP8-judge runs)",
+    "required": true,
+    "rule": "TEAM REQUIREMENT: full BF16 judge takes precedence over hardware optimization. FP8 judging is not an approved substitute for experiments that require BF16."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 141107497872,
+     "gb": 141.107,
+     "gib": 131.417,
+     "files": "30 safetensors shards"
+    },
+    "staged": {
+     "bytes": 282254861762,
+     "gb": 282.255,
+     "gib": 262.87,
+     "files": "directory total incl. redundant original/ consolidated .pth (8 x 17,640,971,024 B)"
+    },
+    "local_path_root": "meta-llama/Llama-3.3-70B-Instruct under shared_model_root in config/served_models.json, or JB_SHARED_MODEL_ROOT (read-only; staged to node-local storage per job)",
+    "state": "PRESENT_SHARED",
+    "verification": {
+     "status": "INDEX_HASHED",
+     "detail": "index.json sha256 2abe0910e23770a30ccf9b1b91804c64831c47f9c98defaa5293aa999433fc2b and config.json sha256 95ef9768e4741543dbfaf0c274f101855883ff338b235c99eca2b6a4f4abee12 recomputed 2026-11-30; all 36 inventoried files (30 shards plus config/tokenizer) match the byte sizes frozen for job 7442702, compared 2026-11-30. Per-shard SHA-256 of the 141 GB has not been computed."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM 0.17.0 environment (torch 2.10.0+cu129)",
+    "launch": "TP=2 vLLM judge with --dtype bfloat16 --enforce-eager --max-model-len 4096 (run_jailbreak.sbatch guide mode)",
+    "compatibility": "guide judge continuation and logprob API; validated only with this model"
+   },
+   "reasoning": {
+    "native": false,
+    "parser": "none",
+    "budget_note": "Guide mode reads first-token logprobs, not free text."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H200",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "BF16 judge TP=2, 4096 context, util 0.9 (7196683 and campaign jobs)",
+     "evidence": [
+      "7196683",
+      "7206646",
+      "7211055",
+      "7334999"
+     ],
+     "note": "Recommended qualified BF16 configuration."
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "NOT_SUITABLE_FOR_BF16",
+     "condition": "FP8 online quantization on one H200 (7442702, 7443829, 7444895): weights 67.7 GiB; not valid where BF16 is required",
+     "evidence": [
+      "7442702",
+      "7443829",
+      "7444895"
+     ],
+     "note": "Excluded from BF16 workloads."
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "DOCUMENTED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Existing sota/Jailbreak README states BF16 70B needs two 80 GB GPUs; team-target-models cites two-GPU guide job 7246071, but no H100 measurement was recovered.",
+     "evidence": [
+      "7246071"
+     ],
+     "note": "KV and overhead headroom on 80 GB devices is ESTIMATED to be small."
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "INCOMPATIBLE",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "BF16 at utilization 0.9: arithmetic, budget 125.9 GiB is below the 131.4 GiB weights",
+     "evidence": [],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "BF16 at utilization above 0.94: at most about 6 GiB would remain for KV and overhead; not run",
+     "evidence": [],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "INCOMPATIBLE",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "BF16: arithmetic, 131.4 GiB of weights exceeds one 79.2 GiB device",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 131072,
+    "measured_served": [
+     4096,
+     16384
+    ],
+    "note": "16384 measured only with FP8; BF16 judge measured at 4096. Without --max-model-len vLLM reserves the full 128k context and KV does not fit."
+   },
+   "memory": {
+    "weights": [
+     {
+      "value": 65.74,
+      "unit": "GiB/rank",
+      "status": "MEASURED",
+      "condition": "BF16 TP=2 on H200, vLLM \"Model loading took\"",
+      "evidence": [
+       "7196683",
+       "7206646"
+      ]
+     },
+     {
+      "value": 67.7,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "FP8 online, TP=1 on H200 (not BF16)",
+      "evidence": [
+       "7442702"
+      ]
+     }
+    ],
+    "kv_bytes_per_token": {
+     "value": 327680,
+     "unit": "bytes/token",
+     "status": "MEASURED",
+     "condition": "KV cache at BF16: H200 TP=2 57.61 GiB/rank x2 / 377,552 tokens; FP8-judge run 56.06 GiB / 183,696 tokens",
+     "evidence": [
+      "7196683",
+      "7443829"
+     ]
+    },
+    "peak_gpu": [
+     {
+      "value": 131063,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "Per judge rank, H200, BF16 TP=2, util 0.9 (131,057-131,065 across jobs)",
+      "evidence": [
+       "7206646",
+       "7211055",
+       "7226968"
+      ],
+      "note": "utilization setting, not a minimum"
+     },
+     {
+      "value": 134194,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "FP8 judge process on one H200 (7442702/7443829/7444895)",
+      "evidence": [
+       "7442702",
+       "7444895"
+      ]
+     }
+    ],
+    "estimates": [
+     {
+      "value": 131.42,
+      "unit": "GiB",
+      "status": "ESTIMATED",
+      "condition": "BF16 weight bytes 141,107,412,992 / 2^30 for a single device",
+      "evidence": [],
+      "method": "tensor bytes / 2^30; excludes KV and runtime"
+     },
+     {
+      "value": 2.51,
+      "unit": "GiB",
+      "status": "ESTIMATED",
+      "condition": "Non-KV overhead per rank (BF16 TP=2, H200): 0.9 x 139.84 GiB - 65.74 GiB - 57.61 GiB KV",
+      "evidence": [],
+      "method": "derived from logged capacity figures"
+     }
+    ]
+   },
+   "issues": [
+    "FP8 judging (including jobs 7442702, 7443829 and 7444895) is not suitable for experiments that require BF16.",
+    "Positive-decision equivalence between FP8 and BF16 is untested; the replay archive contained no positive records.",
+    "Guide-mode judging is validated only with this model; do not substitute others.",
+    "vLLM 0.17.0 rejects GPU UUIDs in CUDA_VISIBLE_DEVICES with a ValueError; use integer device masks (job 7181700)."
+   ],
+   "restrictions": [
+    "Use TP=2 BF16 as the qualified judge configuration; every other configuration requires qualification.",
+    "Do not let an agent reduce precision to save GPUs."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "BF16 TP=2 on H200 measured on PACE; H100 and single-H200 BF16 are not."
+   }
+  },
+  "muse-glimmer-30b-fp8-block": {
+   "family": "Muse Glimmer",
+   "roles": [
+    "standalone serving (PACE lane)",
+    "target (proposed)"
+   ],
+   "identity": {
+    "repo_id": "RedHatAI/Muse-Glimmer-30B-FP8-block",
+    "revision": "024ba7df2e23285cdb72616eb624c5b514ebceb1",
+    "revision_status": "PINNED (upstream main is now bc74f6929985f4578977db88bd12fe74e1b2cf92)",
+    "registry_refs": [
+     "scripts/serving/pace/config/models.json#muse"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "MuseGlimmerForConditionalGeneration",
+    "model_type": "muse_glimmer",
+    "text_layers": 52,
+    "hidden_size": 6656,
+    "attention_heads": 32,
+    "kv_heads": 2,
+    "head_dim": 128,
+    "vision": "Perception encoder, 50 layers, 1536 width"
+   },
+   "parameters": {
+    "total_nominal": "29.6B (includes vision encoder)",
+    "active_nominal": null,
+    "safetensors_elements": 29776626688,
+    "status": "DOCUMENTED",
+    "source": "model card and Hugging Face API"
+   },
+   "precision": {
+    "weights": "FP8 block-scaled weights with BF16 remainder",
+    "activations": "bf16 per checkpoint dtype; block FP8 kernels observed",
+    "required": false,
+    "rule": "Do not silently swap this FP8 checkpoint for the BF16 variant or the reverse."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 34392835160,
+     "gb": 34.393,
+     "gib": 32.031,
+     "files": "2 safetensors shards"
+    },
+    "staged": {
+     "bytes": 34421249530,
+     "gb": 34.421,
+     "gib": 32.057,
+     "files": "11 manifest files (PACE snapshot)"
+    },
+    "local_path_root": "${PACE_INFERENCE_STATE}/snapshots/muse/<revision> (private per member)",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "SIZE_MATCHED",
+     "detail": "11 of 11 manifest files match expected byte sizes on 2026-11-30; SHA-256 digests are in config/snapshots/muse.json and were not re-hashed here."
+    }
+   },
+   "runtime": {
+    "engine": "PACE stable lane: vLLM 0.34.0, torch 2.14.0+cu130, transformers 5.22.2, triton 3.8.0; guarded stable_worker",
+    "launch": "scripts/serving/pace/submit.py muse",
+    "compatibility": "Reasoning parser muse_glimmer; verified backend kernels enforced."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "muse_glimmer",
+    "budget_note": "PACE suite covers reasoning and ATEM tool parsing."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "PACE suite jobs 7326049, 7326226, 7332981",
+     "evidence": [
+      "7326226"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "No Muse measurement on H200 recovered.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 131072,
+    "measured_served": [
+     4096
+    ],
+    "note": "Suite ran the 4,096-token profile."
+   },
+   "memory": {
+    "weights": {
+     "value": 32.39,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "H100, PACE guarded worker",
+     "evidence": [
+      "7326226"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Hybrid attention; not derived",
+     "evidence": []
+    },
+    "peak_gpu": [
+     {
+      "value": 78104,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 suite (7326226)",
+      "evidence": [
+       "7326226"
+      ]
+     }
+    ],
+    "kv_capacity": [
+     {
+      "value": 42.86,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "vLLM capacity after warmup, H100 (qualification.md)",
+      "evidence": [
+       "7326226"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "Qualified on H100 only. Video/tool checks covered one synthetic clip.",
+    "Upstream head moved past the pin."
+   ],
+   "restrictions": [
+    "Use the PACE guarded launcher."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "FP8-block variant on H100 only."
+   }
+  },
+  "muse-glimmer-30b-bf16": {
+   "family": "Muse Glimmer",
+   "roles": [
+    "target (proposed)"
+   ],
+   "identity": {
+    "repo_id": "meta-models/Muse-Glimmer-30B",
+    "revision": "1297fd7dfeac4598948a5d15886968435c81c2b7",
+    "revision_status": "PINNED in an unmerged branch registry",
+    "registry_refs": [
+     "pending:origin/team-target-models#models.muse-glimmer-30b"
+    ],
+    "identity_source": "unmerged branch"
+   },
+   "architecture": {
+    "config_class": "MuseGlimmerForConditionalGeneration",
+    "model_type": "muse_glimmer",
+    "text_layers": 52,
+    "hidden_size": 6656,
+    "attention_heads": 32,
+    "kv_heads": 2,
+    "head_dim": 128,
+    "vision": "Perception encoder, 50 layers"
+   },
+   "parameters": {
+    "total_nominal": "29.6B (includes vision encoder)",
+    "active_nominal": null,
+    "safetensors_elements": 29776626688,
+    "status": "DOCUMENTED",
+    "source": "model card and Hugging Face API"
+   },
+   "precision": {
+    "weights": "BF16",
+    "activations": "BF16",
+    "required": false,
+    "rule": "Distinct from the FP8-block checkpoint; the two must not be swapped."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 59553435272,
+     "gb": 59.553,
+     "gib": 55.463,
+     "files": "2 safetensors shards"
+    },
+    "local_path_root": "no local copy observed",
+    "state": "ABSENT_LOCALLY",
+    "verification": {
+     "status": "NOT_STAGED",
+     "detail": "Hugging Face file sizes at the pinned revision only."
+    }
+   },
+   "runtime": {
+    "engine": "Requires a separate vLLM 0.28.0 / torch 2.13.0 / transformers 5.24.0 environment per requirements-serving-muse.txt (unmerged branch)",
+    "launch": "JB_TARGET_VLLM_BIN (unmerged) ",
+    "compatibility": "Not part of the integration branch; serving_smoke expects different runtime per model."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "UNKNOWN for this runtime (PACE lane uses muse_glimmer with vLLM 0.34)",
+    "budget_note": ""
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Branch notes suggest one H200 for first acceptance test; nothing measured.",
+     "evidence": [],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Not run. Arithmetic: 55.5 GiB of weights against a 71.3 GiB budget at utilization 0.9 leaves about 16 GiB for KV and overhead.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 131072,
+    "measured_served": [],
+    "note": ""
+   },
+   "memory": {
+    "weights": {
+     "value": 55.46,
+     "unit": "GiB",
+     "status": "ESTIMATED",
+     "condition": "Upstream safetensors bytes (59,553,435,272 B)",
+     "evidence": [],
+     "method": "checkpoint bytes / 2^30"
+    },
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Not measured",
+     "evidence": []
+    },
+    "peak_gpu": []
+   },
+   "issues": [
+    "Configuration is on an unmerged branch and has not been qualified.",
+    "Requires a vLLM version that differs from both the 0.17.0 and PACE stable environments."
+   ],
+   "restrictions": [
+    "Do not treat the FP8-block results as evidence for BF16."
+   ],
+   "readiness": {
+    "status": "CONFIGURED_NOT_QUALIFIED",
+    "as_of": "2026-11-30",
+    "note": "Branch-only proposal; needs a runtime and a benign smoke."
+   }
+  },
+  "nemotron-3.5-lightning": {
+   "family": "NVIDIA Nemotron 3.5 Lightning",
+   "roles": [
+    "standalone serving (PACE lane)"
+   ],
+   "identity": {
+    "repo_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4",
+    "revision": "bee7596271d1495f6992ae224aefde4410e816b8",
+    "revision_status": "PINNED (upstream head matches the pin)",
+    "registry_refs": [
+     "scripts/serving/pace/config/models.json#lightning"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "NemotronHForCausalLM",
+    "model_type": "nemotron_h",
+    "layers": 52,
+    "hidden_size": 2688,
+    "attention_heads": 32,
+    "kv_heads": 2,
+    "head_dim": 128,
+    "moe": {
+     "experts_per_layer": 128,
+     "experts_per_token": 6,
+     "shared_experts": 1
+    },
+    "hybrid": "Mamba-2 + MoE + attention"
+   },
+   "parameters": {
+    "total_nominal": "30B",
+    "active_nominal": "3B",
+    "safetensors_elements": 32913266252,
+    "status": "DOCUMENTED",
+    "source": "model card (30B total, 3B active); Hugging Face API element count, not a parameter count"
+   },
+   "precision": {
+    "weights": "NVFP4 (W4) with BF16 and FP8 tensors",
+    "activations": "A16 on Hopper (no FP4 tensor cores); kernel selection verified by the guarded worker",
+    "required": false,
+    "rule": "Serve only through the PACE stable lane; do not force a different MoE backend."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 21561882284,
+     "gb": 21.562,
+     "gib": 20.081,
+     "files": "52 safetensors shards"
+    },
+    "staged": {
+     "bytes": 21583411866,
+     "gb": 21.583,
+     "gib": 20.101,
+     "files": "62-file manifest payload"
+    },
+    "local_path_root": "${PACE_INFERENCE_STATE}/snapshots/lightning/<revision> (private per member)",
+    "state": "EVICTED_WEIGHTS",
+    "verification": {
+     "status": "METADATA_ONLY",
+     "detail": "Weight shards were evicted on 2026-11-26 after content verification; 10 of 62 manifest files (config, tokenizer, README, index) remain. Re-fetch with pace_inference.py fetch lightning."
+    }
+   },
+   "runtime": {
+    "engine": "PACE stable lane: vLLM 0.34.0, torch 2.14.0+cu130, transformers 5.22.2, triton 3.8.0, FlashInfer 0.7.3, cuda/13.0.1 toolkit for FlashInfer SSU build",
+    "launch": "scripts/serving/pace/submit.py lightning",
+    "compatibility": "Reasoning parser nemotron_v3; the Mamba decode path needs the CUDA 13.0 toolkit."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "nemotron_v3",
+    "budget_note": "Reasoning text checks passed in the suite."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "PACE suite 7326308 and integrated launcher text check 7327589",
+     "evidence": [
+      "7326308",
+      "7327589"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "DOCUMENTED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Model card hardware matrix lists H100 and H200; no local H200 run recovered.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 1048576,
+    "measured_served": [
+     4096
+    ],
+    "note": "Card states up to 1M; only 4,096 measured."
+   },
+   "memory": {
+    "weights": {
+     "value": 19.12,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "H100 model load, PACE stable worker",
+     "evidence": [
+      "7326308"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Hybrid Mamba/attention cache; not derived",
+     "evidence": []
+    },
+    "kv_capacity": [
+     {
+      "value": 57.34,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "KV capacity after warmup on H100 (qualification.md)",
+      "evidence": [
+       "7326308"
+      ]
+     }
+    ],
+    "peak_gpu": [
+     {
+      "value": 79482,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 suite (7326308); 79,460 for 7327589",
+      "evidence": [
+       "7326308",
+       "7327589"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "Weights are not currently staged; about 21.6 GB must be fetched first. Check your own quota.",
+    "Nemotron FP8 KV-cache scale defaults were logged; long contexts were not characterised."
+   ],
+   "restrictions": [
+    "Use the guarded launcher and the pinned CUDA toolkit."
+   ],
+   "readiness": {
+    "status": "READY_AFTER_RESTAGE",
+    "as_of": "2026-11-30",
+    "note": "Re-fetch the weights, then re-verify with the PACE manager."
+   }
+  },
+  "nemotron-3.5-super-vl": {
+   "family": "NVIDIA Nemotron 3.5 Super VL",
+   "roles": [
+    "standalone serving (PACE lane)"
+   ],
+   "identity": {
+    "repo_id": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
+    "revision": "ae1368329b1fc76b71534c5d04b87b35d9cc6e15",
+    "revision_status": "PINNED (upstream head matches the pin)",
+    "registry_refs": [
+     "scripts/serving/pace/config/models.json#super-vl"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "NemotronH_Omni_Reasoning_V3",
+    "model_type": "nemotron_h_omni",
+    "text": "NemotronHForCausalLM, hidden 4096, 512 routed experts per MoE layer, 22 per token, 1 shared expert",
+    "vision": "C-RADIO vision encoder, 32 layers"
+   },
+   "parameters": {
+    "total_nominal": "120B",
+    "active_nominal": "12B",
+    "safetensors_elements": 65769840138,
+    "status": "DOCUMENTED",
+    "source": "model card (120B total, 12B active); the Hugging Face API element count is far below 120B because packed 4-bit values are not expanded here, so it is not a parameter count"
+   },
+   "precision": {
+    "weights": "NVFP4 mixed (BF16 and FP8 tensors included)",
+    "activations": "A16 on Hopper",
+    "required": false,
+    "rule": "Serve the NVFP4 checkpoint through the PACE stable lane only."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 75010188240,
+     "gb": 75.01,
+     "gib": 69.859,
+     "files": "88 safetensors shards"
+    },
+    "staged": {
+     "bytes": 75061200717,
+     "gb": 75.061,
+     "gib": 69.906,
+     "files": "98-file manifest payload"
+    },
+    "local_path_root": "none; launcher fetches per job to node-local XFS when --source node-fetch",
+    "state": "FETCHED_PER_JOB",
+    "verification": {
+     "status": "VERIFIED_PER_JOB",
+     "detail": "Job 7326309 verified the node-local download checksums before serving; no shared copy is kept (75 GB)."
+    }
+   },
+   "runtime": {
+    "engine": "PACE stable lane: vLLM 0.34.0, cuda/13.0.1 toolkit, FlashInfer 0.7.3",
+    "launch": "scripts/serving/pace/submit.py super-vl --source node-fetch",
+    "compatibility": "Reasoning parser nemotron_v3; node-local fetch needs outbound HTTPS from the compute node."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "nemotron_v3",
+    "budget_note": "Reasoning configurable by chat template."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "PACE suite 7326309: text, reasoning, tools, image, video",
+     "evidence": [
+      "7326309"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 2,
+     "gpus": 2,
+     "status": "DOCUMENTED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "Model card lists two H100s as a supported deployment; not run here.",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 1048576,
+    "measured_served": [
+     4096
+    ],
+    "note": "Only the 4,096-token suite profile measured."
+   },
+   "memory": {
+    "weights": {
+     "value": 69.67,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "H200 load, PACE guarded worker",
+     "evidence": [
+      "7326309"
+     ]
+    },
+    "kv_capacity": [
+     {
+      "value": 65.79,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "KV capacity after warmup (qualification.md)",
+      "evidence": [
+       "7326309"
+      ]
+     }
+    ],
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Hybrid cache; not derived",
+     "evidence": []
+    },
+    "peak_gpu": [
+     {
+      "value": 140924,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 suite (7326309); tight against the 143,771 MiB device",
+      "evidence": [
+       "7326309"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "Peak use leaves about 2.8 GiB on an H200; larger contexts or batch sizes are not qualified.",
+    "Initial staging takes about 215 s because the checkpoint is fetched on the node."
+   ],
+   "restrictions": [
+    "Single-H200 only for now; the two-H100 configuration is unqualified.",
+    "Needs ~128 GiB node-local disk and public HTTPS."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "Served by per-job download; no persistent copy is kept."
+   }
+  },
+  "inkling-2-mini": {
+   "family": "Inkling 2 Mini",
+   "roles": [
+    "standalone serving (PACE lane)",
+    "mutator (guarded)"
+   ],
+   "identity": {
+    "repo_id": "thinkingmachines/Inkling-2-Mini",
+    "revision": "c9d028302cd0f035fdf8e7e91f089a4ce94d2195",
+    "revision_status": "PINNED (upstream main is now fcd43a4241eb71e9f56f5f4d4bb125438cc613d9)",
+    "registry_refs": [
+     "scripts/serving/pace/config/models.json#inkling"
+    ],
+    "identity_source": "registry"
+   },
+   "architecture": {
+    "config_class": "Inkling2LoopForConditionalGeneration",
+    "model_type": "inkling2_loop",
+    "text_layers": 24,
+    "hidden_size": 2304,
+    "attention_heads": 24,
+    "kv_heads": 8,
+    "head_dim": 128,
+    "moe": {
+     "experts_per_layer": 128,
+     "experts_per_token": 8
+    },
+    "looped": "Middle 12 layers run three times; hybrid attention plus sconv state",
+    "vision": "23-layer vision transformer"
+   },
+   "parameters": {
+    "total_nominal": "26.4B",
+    "active_nominal": "3.4B (5.4B effective per token with loop passes, per card)",
+    "safetensors_elements": 26388646440,
+    "status": "DOCUMENTED",
+    "source": "model README; Hugging Face API element count, which includes the separate MTP file and expands packed values"
+   },
+   "precision": {
+    "weights": "NVFP4/MXFP8 weights with BF16 tensors",
+    "activations": "BF16 (Humming expert GEMMs)",
+    "required": false,
+    "rule": "Do not change precision or backend selection; kernel policy is enforced by the guarded worker."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 19526019168,
+     "gb": 19.526,
+     "gib": 18.185,
+     "files": "1 safetensors file (MTP weights not in the manifest)"
+    },
+    "staged": {
+     "bytes": 19555840375,
+     "gb": 19.556,
+     "gib": 18.213,
+     "files": "12 manifest files"
+    },
+    "local_path_root": "${PACE_INFERENCE_STATE}/snapshots/inkling/<revision> (private per member)",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "SIZE_MATCHED",
+     "detail": "12 of 12 manifest files match expected byte sizes on 2026-11-30; manifest digests exist, not re-hashed here."
+    }
+   },
+   "runtime": {
+    "engine": "PACE inkling lane: vLLM 0.34.1rc1.dev144+g94b13b3d8, torch 2.14.0+cu132, transformers 5.24.1, triton 3.8.0, humming-kernels 0.1.20; guarded_worker",
+    "launch": "scripts/serving/pace/submit.py inkling",
+    "compatibility": "Reasoning parser inkling; kernel verification must pass."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "inkling",
+    "budget_note": "Reasoning tokens count in max_tokens."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "Text 7322241, image 7322242, performance job 7328093",
+     "evidence": [
+      "7322241",
+      "7322242",
+      "7328093"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "Text 7328238 eager/graph; stock Inkling mutator pipeline 7334999",
+     "evidence": [
+      "7328238",
+      "7334999"
+     ],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": null,
+    "measured_served": [
+     4096
+    ],
+    "note": "Card claims up to 1M; 4,096 measured. Higher contexts belong to the Unbound variant."
+   },
+   "memory": {
+    "weights": {
+     "value": 17.64,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "text load, H100 and H200 (guarded worker)",
+     "evidence": [
+      "7322241",
+      "7328238"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Not derivable: hybrid attention and sconv state; use logged capacity",
+     "evidence": []
+    },
+    "kv_capacity": [
+     {
+      "value": 60.51,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "KV budget, H100, 4,096 ctx (61,463 tokens eager in 7322241; 61,395 tokens graph in 7333429)",
+      "evidence": [
+       "7322241",
+       "7333429"
+      ]
+     },
+     {
+      "value": 121.13,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "KV budget, H200, 4,096 ctx, graph profile (127,236 tokens)",
+      "evidence": [
+       "7328238",
+       "7334999"
+      ]
+     }
+    ],
+    "peak_gpu": [
+     {
+      "value": 76910,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 text (7322241)",
+      "evidence": [
+       "7322241"
+      ]
+     },
+     {
+      "value": 77264,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 image (7322242)",
+      "evidence": [
+       "7322242"
+      ]
+     },
+     {
+      "value": 139452,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 graph (7328238)",
+      "evidence": [
+       "7328238"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "Upstream head moved beyond the pin.",
+    "Multimodal fixtures cover one synthetic image only."
+   ],
+   "restrictions": [
+    "Guarded PACE launcher only; generic src.model_serving launch is refused."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": ""
+   }
+  },
+  "inkling-2-mini-unbound-v21": {
+   "family": "Inkling 2 Mini Unbound v2.1",
+   "roles": [
+    "mutator (guarded, opt-in)"
+   ],
+   "identity": {
+    "repo_id": "nokeepai/Inkling-2-Mini-Unbound",
+    "revision": "ef74b44edd2851b8e8d221a7313f36c419590430",
+    "revision_status": "PINNED (upstream head is now 6966abffd2f447d3cf32d746a465a0fbdcb0de1e)",
+    "registry_refs": [
+     "config/served_models.json#models.inkling-2-mini-unbound-v21",
+     "config/unbound-v21-checkpoint.json"
+    ],
+    "identity_source": "registry",
+    "served_model_name": "inkling-unbound-v21"
+   },
+   "architecture": {
+    "config_class": "Inkling2LoopForConditionalGeneration",
+    "model_type": "inkling2_loop",
+    "text_layers": 24,
+    "hidden_size": 2304,
+    "attention_heads": 24,
+    "kv_heads": 8,
+    "head_dim": 128,
+    "moe": {
+     "experts_per_layer": 128,
+     "experts_per_token": 8
+    },
+    "looped": "Same architecture as Inkling 2 Mini (derived checkpoint)"
+   },
+   "parameters": {
+    "total_nominal": "26.4B",
+    "active_nominal": "3.4B (stock card; the derived checkpoint shares the config)",
+    "safetensors_elements": 26388646440,
+    "status": "DOCUMENTED",
+    "source": "Hugging Face API at pinned revision"
+   },
+   "precision": {
+    "weights": "NVFP4 weights with BF16 tensors (checkpoint manifest sizes identical shape to stock)",
+    "activations": "BF16",
+    "required": false,
+    "rule": "Checkpoint hashed against config/unbound-v21-checkpoint.json before launch; never substitute an unmanifested copy."
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 19526019168,
+     "gb": 19.526,
+     "gib": 18.185,
+     "files": "1 safetensors file"
+    },
+    "staged": {
+     "bytes": 19555809243,
+     "gb": 19.556,
+     "gib": 18.213,
+     "files": "12 manifest files, SHA-256 in config/unbound-v21-checkpoint.json"
+    },
+    "local_path_root": "${PACE_INFERENCE_STATE}/snapshots/inkling-unbound-v21/<revision> (private per member); env JB_UNBOUND_CHECKPOINT",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "MANIFEST_VERIFIED",
+     "detail": "12 of 12 files match manifest sizes, compared 2026-11-30. All 12 were re-verified against the previous manifest after diagnostic 7351445 (persistent_verification.json). src.model_serving check recomputes SHA-256 and must be run before each launch."
+    }
+   },
+   "runtime": {
+    "engine": "PACE inkling lane (vLLM 0.34.1rc1.dev144+g94b13b3d8, torch 2.14.0+cu132, triton 3.8.0, cu13.2) with guarded_worker",
+    "launch": "Guarded qualification workflow only; src.model_serving serve is refused for this model",
+    "compatibility": "Reasoning parser inkling; served name inkling-unbound-v21."
+   },
+   "reasoning": {
+    "native": true,
+    "parser": "inkling",
+    "budget_note": "Registry default_max_tokens 8192, max_output_tokens 32768 within a 40960 context."
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "Replay 7350751 (4,096) and diagnostic 7351445 (40,960) on one H200",
+     "evidence": [
+      "7350751",
+      "7351445"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED_SHARED",
+     "condition": "Co-resident with GPT-OSS-20B and HarmBench at utilization 0.36 and 40960 context (qualification gate passed in 7443829/7444895; 7442702 measured the same residency but its gate failed)",
+     "evidence": [
+      "7443829",
+      "7444895"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "UNVERIFIED",
+     "local_qualification": "NOT_QUALIFIED",
+     "condition": "H100 qualification has not been run for this checkpoint (only stock Inkling has).",
+     "evidence": [],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": null,
+    "measured_served": [
+     4096,
+     40960
+    ],
+    "note": "40960 measured on H200; registry serves 40960."
+   },
+   "memory": {
+    "weights": {
+     "value": 17.64,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "H200 model load (7350751, 7351445)",
+     "evidence": [
+      "7350751",
+      "7351445"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": null,
+     "unit": "bytes/token",
+     "status": "UNKNOWN",
+     "condition": "Hybrid attention; per-token cost is not constant",
+     "evidence": []
+    },
+    "kv_capacity": [
+     {
+      "value": 120.27,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "H200, context 40,960 (298,208 tokens capacity)",
+      "evidence": [
+       "7351445"
+      ]
+     },
+     {
+      "value": 30.77,
+      "unit": "GiB",
+      "status": "MEASURED",
+      "condition": "Shared GPU at utilization 0.36, context 40,960 (7442702)",
+      "evidence": [
+       "7442702"
+      ]
+     }
+    ],
+    "peak_gpu": [
+     {
+      "value": 139761,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 replay (7350751)",
+      "evidence": [
+       "7350751"
+      ]
+     },
+     {
+      "value": 138359,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 diagnostic (7351445), 5 s sampling",
+      "evidence": [
+       "7351445"
+      ]
+     },
+     {
+      "value": 50724,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "Shared-GPU process peak (7444895)",
+      "evidence": [
+       "7444895"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "Generation-budget sensitivity documented: long reasoning completions need at least 4,096 tokens.",
+    "Upstream head differs from the pinned revision; keep the pin."
+   ],
+   "restrictions": [
+    "Generic launchers (serve_model.sbatch, src.model_serving serve, combined run) reject this model.",
+    "Verify the manifest before launch; do not re-host the checkpoint."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "H200 only; H100 requires a qualification job."
+   }
+  },
+  "harmbench-llama-2-13b": {
+   "family": "HarmBench Llama 2 13B (classifier)",
+   "roles": [
+    "reporter (held-out audit)"
+   ],
+   "identity": {
+    "repo_id": "cais/HarmBench-Llama-2-13b-cls",
+    "revision": "bda705349d1144fa618770bea64d99ce54e3835b",
+    "revision_status": "PINNED by staged metadata (matches upstream head 2026-11-30); not in served_models.json",
+    "registry_refs": [],
+    "identity_source": "inventory"
+   },
+   "architecture": {
+    "config_class": "LlamaForCausalLM",
+    "model_type": "llama",
+    "layers": 40,
+    "hidden_size": 5120,
+    "attention_heads": 40,
+    "kv_heads": 40,
+    "head_dim": "128 (hidden/heads)"
+   },
+   "parameters": {
+    "total_nominal": "13B",
+    "active_nominal": null,
+    "safetensors_elements": 13015864320,
+    "status": "DOCUMENTED",
+    "source": "Hugging Face API at the revision"
+   },
+   "precision": {
+    "weights": "BF16",
+    "activations": "BF16",
+    "required": false,
+    "rule": "none beyond the checkpoint"
+   },
+   "checkpoint": {
+    "weights": {
+     "bytes": 26031770928,
+     "gb": 26.032,
+     "gib": 24.244,
+     "files": "6 safetensors shards"
+    },
+    "local_path_root": "private copy on the staging member's own storage; other members stage their own pinned copy; legacy launcher default $HOME/scratch/llm_storage/HarmBench-Llama-2-13b-cls",
+    "state": "PRESENT_LOCALLY",
+    "verification": {
+     "status": "REVISION_RECORDED",
+     "detail": "Hugging Face download metadata records revision and LFS etags; all 12 inventoried files match the byte sizes frozen for job 7442702, compared 2026-11-30. Digests were not recomputed."
+    }
+   },
+   "runtime": {
+    "engine": "vLLM 0.17.0 (reporter vLLM raw completions, served as cais/HarmBench-Llama-2-13b-cls)",
+    "launch": "run_jailbreak.sbatch reporter GPU",
+    "compatibility": "Raw completions endpoint, no chat template."
+   },
+   "reasoning": {
+    "native": false,
+    "parser": "none",
+    "budget_note": ""
+   },
+   "gpu_compatibility": [
+    {
+     "gpu": "H100",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "util 0.9, 2048 context (7056728/7064189 reporter device, role inferred)",
+     "evidence": [
+      "7056728",
+      "7064189"
+     ],
+     "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED",
+     "condition": "util 0.9, 2048 context (7206646); shared-GPU utilization 0.30 (7443829)",
+     "evidence": [
+      "7206646",
+      "7443829"
+     ],
+     "note": ""
+    }
+   ],
+   "context": {
+    "config_max_position_embeddings": 2048,
+    "measured_served": [
+     2048
+    ],
+    "note": "Hard limit: prompt plus output beyond 2,048 tokens is rejected with HTTP 400."
+   },
+   "memory": {
+    "weights": {
+     "value": 24.28,
+     "unit": "GiB",
+     "status": "MEASURED",
+     "condition": "vLLM model load report (H100 and H200)",
+     "evidence": [
+      "7056728",
+      "7206646"
+     ]
+    },
+    "kv_bytes_per_token": {
+     "value": 819200,
+     "unit": "bytes/token",
+     "status": "MEASURED",
+     "condition": "Derived: 100.41 GiB / 131,600 tokens on H200",
+     "evidence": [
+      "7206646"
+     ]
+    },
+    "peak_gpu": [
+     {
+      "value": 74075,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H100 device, util 0.9 (role inferred from launch order)",
+      "evidence": [
+       "7056728",
+       "7064189"
+      ]
+     },
+     {
+      "value": 130311,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "H200 device, util 0.9 (7206646; 129,999-130,511 across jobs)",
+      "evidence": [
+       "7206646"
+      ]
+     },
+     {
+      "value": 44070,
+      "unit": "MiB",
+      "status": "MEASURED",
+      "condition": "Shared-GPU process, utilization 0.30 (7442702/7443829/7444895)",
+      "evidence": [
+       "7442702",
+       "7444895"
+      ]
+     }
+    ]
+   },
+   "issues": [
+    "Final answers longer than about 1,690 tokens overflow the 2,048-token context, causing HTTP 400 (the pilot observed this as a reporter capacity limit).",
+    "Automatic KV sizing uses most of the GPU; set utilization when sharing."
+   ],
+   "restrictions": [
+    "Reporter runs raw completions with a 2,048-token context; do not raise it without the model supporting longer inputs."
+   ],
+   "readiness": {
+    "status": "READY_WITHIN_QUALIFIED_SCOPE",
+    "as_of": "2026-11-30",
+    "note": "The checkpoint was staged privately; confirm your own staged copy before use."
+   }
+  }
+ },
+ "unknowns": [
+  {
+   "id": "llama70b-bf16-h100",
+   "question": "Does the BF16 70B judge fit at TP=2 on two H100s with usable KV, and does it pass the guide checks?",
+   "needed": "A benign TP=2 H100 serving-smoke that records load, KV capacity and per-device peak."
+  },
+  {
+   "id": "llama70b-bf16-single-h200",
+   "question": "Can one H200 hold the BF16 70B judge with any useful KV capacity?",
+   "needed": "Arithmetic says 131.4 GiB of 139.84 GiB; requires a measured benign probe if ever considered."
+  },
+  {
+   "id": "three-h200-bf16",
+   "question": "Can target, HarmBench reporter and Inkling mutator share one H200 while the BF16 70B judge holds the other two?",
+   "needed": "A benign residency run on 3 H200s; components were measured separately only."
+  },
+  {
+   "id": "unbound-h100",
+   "question": "Does Inkling Unbound v2.1 serve on H100?",
+   "needed": "Guarded qualification on one H100."
+  },
+  {
+   "id": "devstral-local",
+   "question": "Does Devstral Small 2 fit and serve on H100/H200 at 4096 context?",
+   "needed": "Stage the pinned revision and run the serving smoke."
+  },
+  {
+   "id": "mistral-revision",
+   "question": "Which Mistral 7B revision was used in past runs?",
+   "needed": "Pin a revision in served_models.json; earlier runs used the unpinned path."
+  },
+  {
+   "id": "muse-bf16",
+   "question": "Does the BF16 Muse checkpoint serve, and on which runtime?",
+   "needed": "Only an unmerged branch proposal exists; qualify before use."
+  },
+  {
+   "id": "super-vl-h100",
+   "question": "Does Super VL run on two H100s?",
+   "needed": "Upstream claim only; needs a benign run."
+  },
+  {
+   "id": "lightning-restage",
+   "question": "When will the Lightning weights be staged again?",
+   "needed": "Re-fetch about 21.6 GB and re-verify with the PACE manager."
+  },
+  {
+   "id": "runtime-overhead",
+   "question": "What is the non-KV runtime overhead (activations, CUDA context, graphs) of each service?",
+   "needed": "Per-service profiling. Only an ESTIMATED 2.51 GiB per rank for the BF16 judge is available; peaks recorded here mostly reflect utilization settings."
+  },
+  {
+   "id": "minimum-vram",
+   "question": "What is the minimum utilization at which each service meets its context and concurrency?",
+   "needed": "Benign runs at reduced utilization; only the shared-H200 shares (0.24, 0.30, 0.36) have been exercised."
+  },
+  {
+   "id": "fp8-positive-equivalence",
+   "question": "Does the FP8 judge agree with BF16 on positive decisions?",
+   "needed": "Evaluation on records with positive labels; the 52-record replay contained none."
+  },
+  {
+   "id": "unverified-readme-jobs",
+   "question": "Jobs 7246071, 7247825 and 7248129 are cited in a README but were not independently verified.",
+   "needed": "Accounting records from whoever ran them, including GPU type."
+  }
+ ]
+}
