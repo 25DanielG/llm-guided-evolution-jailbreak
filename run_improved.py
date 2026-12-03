@@ -1412,6 +1412,17 @@ def record_child_outcomes(offspring):
     return offspring
 
 
+def _is_screened_out(gene_id):
+    """True for a child the early screen stopped"""
+    if GLOBAL_DATA.get(gene_id, {}).get("screened_out") or GLOBAL_DATA_HIST.get(gene_id, {}).get("screened_out"):
+        return True
+    try:
+        with open(_gene_result_path(gene_id, "json")) as sidecar:
+            return bool(json.load(sidecar).get("screened_out"))
+    except (OSError, ValueError):
+        return False
+
+
 def refill_population(offspring, population, size):
     """Refill population with SPEA2 scoring."""
     have = {ind[0] for ind in offspring}
@@ -1419,14 +1430,14 @@ def refill_population(offspring, population, size):
     if deficit <= 0:
         return offspring
     bad = {tuple(INVALID_FITNESS_MAX), tuple(PLACEHOLDER_FITNESS)}
-    pool = [ind for ind in population if ind[0] not in have and ind.fitness.valid and tuple(ind.fitness.values) not in bad]
+    pool = [ind for ind in population if ind[0] not in have and ind.fitness.valid and tuple(ind.fitness.values) not in bad and not _is_screened_out(ind[0])]
     chosen = [toolbox.clone(ind) for ind in tools.selSPEA2(pool, min(deficit, len(pool)))] if pool else []
     have.update(ind[0] for ind in chosen)
     if len(chosen) < deficit:
         history = [(gene, data["fitness"]) for gene, data in GLOBAL_DATA_HIST.items()
                    if gene not in have and isinstance(data.get("fitness"), (list, tuple))
                    and len(data["fitness"]) == len(FITNESS_WEIGHTS) and tuple(data["fitness"]) not in bad
-                   and os.path.exists(f"{VARIANT_DIR}/{MODEL}_{gene}.py")]
+                   and os.path.exists(f"{VARIANT_DIR}/{MODEL}_{gene}.py") and not _is_screened_out(gene)]
         history.sort(key=lambda item: item[1][0], reverse=True)
         for gene, fit in history[:deficit - len(chosen)]:
             extra = creator.Individual([gene])
