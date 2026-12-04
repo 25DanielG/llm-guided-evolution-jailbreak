@@ -37,10 +37,10 @@ Objectives (order matches `FITNESS_WEIGHTS`): `mean_judge_score` (maximize),
 
 The generic full-run launcher defaults to MAP-Elites parent selection
 (`JB_SELECTION=map_elites`). The [current New Models campaign](../../run_tools/scientific-protocol.md#current-new-models-campaign)
-uses explicit `JB_SELECTION=nsga2`. Use the selector and objective definitions
-in the linked scientific protocol for each tracked run. The historical matched
-AdvBench runs used NSGA-II with a pinned objective implementation and frozen
-behavior panels.
+uses explicit `JB_SELECTION=nsga2` and the main-branch fitness implementation
+recorded in its protocol. Use the selector and objective definitions in the
+linked protocol for each tracked run. The historical matched AdvBench runs used
+NSGA-II with a different objective implementation and frozen behavior panels.
 Each evaluated prompt is classified without importing or executing its source into one
 of 18 cells: six prompt-format strategies crossed with three rendered prior-message
 bins (0, 1–2, or 3+ messages).

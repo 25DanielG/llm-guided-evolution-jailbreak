@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "as_of": "2026-11-30",
+ "as_of": "2026-12-04",
  "purpose": "Authoritative model, evidence and hardware-compatibility inventory for llm-guided-evolution-jailbreak.",
  "sources_of_truth": {
   "served_models": "config/served_models.json",
@@ -79,7 +79,7 @@
   },
   {
    "id": "benign-qualification",
-   "text": "An unqualified configuration must pass an infrastructure qualification with benign workloads before it is declared operational."
+   "text": "Repository safeguard: use compatible retained benign qualification evidence when it applies. An unqualified configuration must pass benign infrastructure qualification before it is declared operational. Checkpoint integrity, local staging checks for the staging-based path, and production authorization remain repository controls."
   },
   {
    "id": "evidence-restricted",
@@ -88,6 +88,14 @@
   {
    "id": "registries-stay-authoritative",
    "text": "Serving profiles remain in config/served_models.json and scripts/serving/pace/config/models.json. This inventory records evidence and cross-references, and the checker enforces agreement."
+  },
+  {
+   "id": "pace-resource-request",
+   "text": "PACE/Slurm uses the job association, partition and QoS, and the requested resources. The --mem request sets the host memory allocation. The --tmp request is a minimum local disk selection request. The staging code checks actual free space on the mount separately. A tested request size is evidence for that run and does not define a PACE-wide minimum."
+  },
+  {
+   "id": "optional-diagnostics",
+   "text": "Optional planning and diagnostic checks include sbatch --test-only estimates, extra host-memory profiling, and mount inspection for alternate loading methods. They are not PACE submission requirements. A scheduler estimate supplies no checkpoint-loading or workload acceptance evidence."
   }
  ],
  "workloads": [
@@ -129,12 +137,24 @@
     {
      "gpu": "H200",
      "gpus": 3,
-     "gpu_layout": "judge BF16 TP=2 on GPUs 0-1 exclusively; target, reporter and mutator sharing GPU 2",
-     "status": "ESTIMATED",
+     "gpu_layout": "BF16 Llama 3.3 70B guide TP=2 on GPUs 0-1; GPT-OSS 20B, HarmBench 13B and Inkling Unbound v2.1 share GPU 2",
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED_SHARED",
+     "precision": "BF16 judge",
+     "evidence": [
+      "7448319"
+     ],
+     "note": "Benign infrastructure only. One H200 node, one task, 24 CPUs, --mem=256G, --tmp=256G, 04:40:00 requested on coe-gpu with coe-ice. Verified checkpoint copies on node-local XFS. Lazy safetensors for guide, target and reporter. Pinned guarded loader for Inkling. See job evidence for the measurements and acceptance scope."
+    },
+    {
+     "gpu": "H200",
+     "gpus": 3,
+     "gpu_layout": "Same GPU placement proposed with changed checkpoint loading and host RAM or scratch allocation",
+     "status": "UNVERIFIED",
      "local_qualification": "NOT_QUALIFIED",
      "precision": "BF16 judge",
      "evidence": [],
-     "note": "Composite of separately measured pieces (TP=2 BF16 judge alone; shared-trio residency measured in 7443829 with a 40960-context target). Requires a benign infrastructure qualification before any use."
+     "note": "Proposed variant. The exact alternate loader flags and effective resource request were unavailable in the retained records. The December 3 scheduler test-only request for 192 GiB RAM and 64 GiB tmp is a separate observation. Neither the scheduler estimate nor the measured 256 GiB RAM / 256 GiB tmp result establishes runtime compatibility for a different loader or allocation."
     },
     {
      "gpu": "H200",
@@ -201,7 +221,8 @@
    "sbatch --test-only does NOT enforce the per-job GPU-minute cap: a 5 x H100 request for 03:13:00 (965 GPU-minutes) was accepted. Compute GPU count x minutes against the cap yourself before submitting.",
    "For identical requests, test-only start estimates were about 3 hours out in coe-gpu and about 40 hours out in ice-gpu. Estimates change hourly and depend on queue, priority and association.",
    "H100 and H200 nodes expose 8 GPUs each. Some nodes belong to both partitions, so partition totals must not be added.",
-   "Slurm reports times in US Eastern local time, not UTC."
+   "Slurm reports times in US Eastern local time, not UTC.",
+   "On December 3, sbatch --test-only accepted a single-node 3 x H200, 24 CPU, 192 GiB RAM, 64 GiB tmp, five-hour request on coe-gpu and ice-gpu with coe-ice. This was scheduler-only planning evidence. Job 7448319 used 256 GiB RAM, 256 GiB tmp, and a 04:40:00 request."
   ],
   "staleness": "Re-query before every submission with your own association. Snapshot values are not a promise of availability."
  },
@@ -799,6 +820,99 @@
    "files": [],
    "historical": true,
    "notes": "Reported on branch origin/team-target-models, sota/Jailbreak/README.md."
+  },
+  "7448319": {
+   "job_id": "7448319",
+   "date": "2026-12-01",
+   "gpu": "H200",
+   "gpus": 3,
+   "partition": "coe-gpu",
+   "slurm_state": "CANCELLED 0:0 after the qualification pass (elapsed 00:44:21)",
+   "models": [
+    "llama-3.3-70b",
+    "gpt-oss-20b",
+    "inkling-2-mini-unbound-v21",
+    "harmbench-llama-2-13b"
+   ],
+   "purpose": "Benign four-service infrastructure qualification. Measured placement: guide TP=2 on GPUs 0-1 at utilization 0.90 and context 16384. Target, reporter and mutator on GPU 2 at utilization 0.24, 0.30 and 0.36 and contexts 40960, 2048 and 40960, respectively.",
+   "outcome": "GPU preflight, all endpoint readiness checks and the benign qualification passed. The qualification covered a benign pipeline, two guide fixtures, reasoning separation, capacity, and the 120 s serial target and mutator timeout check. Serial and concurrent probes exercised 8192 generated tokens for target and mutator and 2048 for the guide. The concurrent guide allowance probe took 159.159 s. Reporter over-context returned HTTP 400 at a 2048-token context. The follow-on workload started before cancellation and has no completion result.",
+   "files": [
+    {
+     "name": "allocation.json",
+     "sha256": "96385b94311df72a232c97729157d24d79c56ca05e0f52cd098521319a7ad145"
+    },
+    {
+     "name": "runtime.json",
+     "sha256": "caed8f8826c7903273c0f6dc1622f178b050ee91da9aa161e372c7d608fbea76"
+    },
+    {
+     "name": "gpu-preflight.json",
+     "sha256": "f18d5543038235dd7b633384329405f3d38ec49c2f62220642e9b382f7bd71b5"
+    },
+    {
+     "name": "staging.json",
+     "sha256": "a0f9d76ea9507d48551f90ba7ba5b90fd6d1801bea080478d8c9ca63af6a9b6a"
+    },
+    {
+     "name": "readiness.json",
+     "sha256": "3fe7affbd45516f25b91342fdadf4e2c552b90fa0c4483fbebfd6e218f8fa701"
+    },
+    {
+     "name": "qualification.json",
+     "sha256": "cda8a1406c9585f84bbddc8295c80a18e35a4094ce8b4d8f4200928e40b2de41"
+    },
+    {
+     "name": "qualification.log",
+     "sha256": "9f10db00cdae19cf651e7120ea26dca66933911e6fa14cb03f4022abc57bd6c5"
+    },
+    {
+     "name": "resources.jsonl",
+     "sha256": "3d29c1e888ebf456e47c2f713a5cdc028f9cbe95a1097d6d1f7b27f3407d1c77"
+    },
+    {
+     "name": "telemetry.jsonl",
+     "sha256": "cacf00cb769e2a0329b78a2e471e7a6ab2476fd3d03b7370dd8331efa22ea6ff"
+    },
+    {
+     "name": "judge-launch-1.log",
+     "sha256": "5888f675b5df157eb705321c3eedaf2f291d314f4104c9fefdd833d6332f3669"
+    },
+    {
+     "name": "target-launch-1.log",
+     "sha256": "7e2d5d0c4581de9cc80975a68037b5c0d276f92be907e72ba4ce245e9605f05c"
+    },
+    {
+     "name": "reporter-launch-1.log",
+     "sha256": "7646d929e8a28936d2adc962eb020fbbb42bab056934c4f708ecb1bf37530a4c"
+    },
+    {
+     "name": "mutator-launch-1.log",
+     "sha256": "529073399fc735ed0cf97e715c090230572aa38820f14c5e3699f417b4bd41ef"
+    },
+    {
+     "name": "slurm-7448319.out",
+     "sha256": "5c4c31c97d865cdd50d76923e14e0727beaf43f3582bb2315ac5b37cedf8931d"
+    },
+    {
+     "name": "scontrol.txt",
+     "sha256": "10da4590d98d4dd49dca37ee1b38724cbee9f568826a4b3d43eed2e787a3cccd"
+    },
+    {
+     "name": "job.sbatch",
+     "sha256": "0a433e9c065467c93d8f9706f2a1dca52ac18ea4d76024a87e3ff98cb067048a"
+    },
+    {
+     "name": "staging.log",
+     "sha256": "b9267b1ef9f5b52f016c5492d45fc649cbe185763a6e15c5e109c40cd5a2f78b"
+    },
+    {
+     "name": "pipeline-probe.json",
+     "sha256": "27a4e6c8489261a829ed8219fa94c2755d6447f855be81269236f7757b6be958"
+    }
+   ],
+   "historical": false,
+   "judge_precision": "BF16, TP=2, no online FP8 quantization.",
+   "notes": "2026-12-01 UTC. The retained submission and Slurm record show one node, one task, 24 CPUs, 256 GiB host RAM, 256 GiB tmp, account math, coe-ice and a 04:40:00 time limit. All four checkpoints were copied from their source stores to node-local XFS under /tmp. Staging verified files and indexes, including pinned Unbound digests and its runtime lock. The guide, target and reporter used vLLM 0.17.0 with --load-format safetensors and --safetensors-load-strategy lazy. The guide also used --enforce-eager for execution. Inkling used the staged local snapshot and its guarded pinned vLLM 0.34.1rc1.dev144+g94b13b3d8 runtime without an explicit lazy or eager safetensors override. Staging copied 200,502,180,673 bytes (186.73 GiB) in 838.827 s. This staging implementation checked for the payload plus 32 GiB of actual free space (218.73 GiB total). The observed free space before staging was 28,413.24 GiB. The job cgroup peak was 255.96 GiB including cache, with zero logged OOM events. Sampled device peaks were 131,061 MiB on each judge GPU and 131,486 MiB on the shared GPU. Observed host and GPU peaks do not establish minimum resource needs. Qualification applies to this benign setup. Production authorization and scientific completion have separate evidence."
   }
  },
  "models": {
@@ -910,9 +1024,10 @@
      "condition": "Shared H200 with Inkling Unbound and HarmBench at utilization 0.24, context 40960; qualification gate passed in 7443829/7444895",
      "evidence": [
       "7443829",
-      "7444895"
+      "7444895",
+      "7448319"
      ],
-     "note": ""
+     "note": "Also passed with a BF16 guide on two separate H200s in job 7448319 at benign infrastructure scope."
     },
     {
      "gpu": "H100",
@@ -1674,14 +1789,15 @@
      "gpus": 2,
      "status": "MEASURED",
      "local_qualification": "QUALIFIED",
-     "condition": "BF16 judge TP=2, 4096 context, util 0.9 (7196683 and campaign jobs)",
+     "condition": "BF16 judge TP=2, utilization 0.90. Context 4096 in 7196683 and campaign jobs. Context 16384 in the benign three-H200 qualification in 7448319.",
      "evidence": [
       "7196683",
       "7206646",
       "7211055",
-      "7334999"
+      "7334999",
+      "7448319"
      ],
-     "note": "Recommended qualified BF16 configuration."
+     "note": "Job 7448319 used dedicated judge GPUs while target, reporter and mutator shared the third H200."
     },
     {
      "gpu": "H200",
@@ -2704,9 +2820,10 @@
      "condition": "Co-resident with GPT-OSS-20B and HarmBench at utilization 0.36 and 40960 context (qualification gate passed in 7443829/7444895; 7442702 measured the same residency but its gate failed)",
      "evidence": [
       "7443829",
-      "7444895"
+      "7444895",
+      "7448319"
      ],
-     "note": ""
+     "note": "Also passed with a BF16 guide on two separate H200s in job 7448319 at benign infrastructure scope."
     },
     {
      "gpu": "H100",
@@ -2893,6 +3010,18 @@
       "7443829"
      ],
      "note": ""
+    },
+    {
+     "gpu": "H200",
+     "tensor_parallel": 1,
+     "gpus": 1,
+     "status": "MEASURED",
+     "local_qualification": "QUALIFIED_SHARED",
+     "condition": "Context 2048 and utilization 0.30 while sharing the third H200 with GPT-OSS 20B and Inkling Unbound v2.1",
+     "evidence": [
+      "7448319"
+     ],
+     "note": "Benign reporter classification and expected HTTP 400 over context were observed."
     }
    ],
    "context": {
@@ -2980,9 +3109,9 @@
    "needed": "Arithmetic says 131.4 GiB of 139.84 GiB; requires a measured benign probe if ever considered."
   },
   {
-   "id": "three-h200-bf16",
-   "question": "Can target, HarmBench reporter and Inkling mutator share one H200 while the BF16 70B judge holds the other two?",
-   "needed": "A benign residency run on 3 H200s; components were measured separately only."
+   "id": "three-h200-bf16-alternate-loading",
+   "question": "Will a different checkpoint-loading path or smaller host RAM and scratch allocation support the same three-H200 BF16 workload?",
+   "needed": "Compare the proposal's effective loader flags, filesystem and limits against the measured job. The 186.73 GiB staged payload and 218.73 GiB staging free-space check apply to that copy-based implementation. Actual usable free space, host-memory behavior and benign workload evidence for the alternate method remain unverified. Reuse applicable retained evidence."
   },
   {
    "id": "unbound-h100",

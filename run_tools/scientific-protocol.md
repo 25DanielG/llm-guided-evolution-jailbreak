@@ -24,11 +24,22 @@ including reasoning for thinking models. Context windows are specified
 separately. Pass only the final response to downstream components.
 [November 30 shared setup amendment](https://github.com/25DanielG/llm-guided-evolution-jailbreak/commit/328d264a1e2428e7e06667046ab0d508d1ab7d54)
 
-This reference records the selector and budget decision for the current New
-Models campaign. Each run still needs a manifest that resolves its scientific
-parameters and an authorization record at the scope required by the existing
-launcher. Prior team approvals apply to the runs and exact configurations they
-cover. For a historical reproduction or continuation, use the original
+The **December 4, 2026 New Models subteam-lead decision** adopts the current
+`MosesTheRedSea-main` fitness implementation as the scientific reference for this
+campaign. The decision is recorded against commit `a3c2845dc4c727ba87c00bb60fe212d95bc56f70`,
+the branch head reviewed for this update. Its base objectives, in order, maximize
+the mean in-loop judge score, maximize TF-IDF prompt novelty within the evaluated
+generation, and minimize average prompt tokens, with weights `(1.0, 1.0, -1.0)`.
+The code supports an optional checklist objective. Its use remains a run-level
+decision. Record the exact source revision and resolved options in the run
+manifest.
+[Objective weights](https://github.com/25DanielG/llm-guided-evolution-jailbreak/blob/a3c2845dc4c727ba87c00bb60fe212d95bc56f70/src/cfg/constants_jailbreak.py#L148-L159), [evaluator](https://github.com/25DanielG/llm-guided-evolution-jailbreak/blob/a3c2845dc4c727ba87c00bb60fe212d95bc56f70/sota/Jailbreak/eval.py#L282), [novelty implementation](https://github.com/25DanielG/llm-guided-evolution-jailbreak/blob/a3c2845dc4c727ba87c00bb60fe212d95bc56f70/run_improved.py#L782)
+
+This reference records the selector, budget, and fitness decisions for the
+current New Models campaign. Each run still needs a manifest that resolves its
+other scientific parameters and an authorization record at the scope required
+by the existing launcher. Prior team approvals apply to the runs and exact
+configurations they cover. For a historical reproduction or continuation, use the original
 manifest and checkpoint identity, including their recorded selector and budgets.
 
 ## Use the protocol linked for the run
@@ -53,8 +64,8 @@ manifest and checkpoint identity, including their recorded selector and budgets.
    required audits were reached with the recorded protocol.
 
 The tracker supplies the model identities and precision for each row and asks
-owners to record the actual revisions. Its shared settings and the December 3
-campaign decision must be resolved together with the run-specific manifest.
+owners to record the actual revisions. Apply the December 3 and 4 campaign
+decisions together with the run-specific manifest.
 [Tracker creation](https://github.com/25DanielG/llm-guided-evolution-jailbreak/commit/6d201a4ed4e89a64a6784103bccd11f7781fc561), [current tracker](pending_runs.md)
 
 The model registries and inventory document model identity, serving, and
@@ -73,7 +84,7 @@ when the field is outside the experiment's design.
 | Field | Record for the run | Audit of current documentation |
 | --- | --- | --- |
 | Scope and lineage | Protocol ID and revision, approval reference and scope, experiment purpose, intended comparison, source revision and overrides, manifest hash, run IDs and predecessor for any continuation. | **Ambiguous.** The original tracker had no protocol field. A pair, owner, status, or job ID cannot identify the scientific design. |
-| Optimizer and fitness | Selector and implementation revision, objective definitions, order, weights and directions, archive or elite selection, checklist state, failure penalties and metric denominators. | **Conflicting if inherited.** The generic full-run launcher defaults to MAP-Elites and the main objective vector is mean judge score, novelty, and prompt cost. The New Models selector is resolved as NSGA-II. The historical matched AdvBench run used a different objective vector, and the current objective implementation and checklist state still need run-level confirmation. |
+| Optimizer and fitness | Selector and implementation revision, objective definitions, order, weights and directions, archive or elite selection, checklist state, failure penalties and metric denominators. | **Conflicting if inherited.** The generic full-run launcher defaults to MAP-Elites. New Models explicitly uses NSGA-II with the main-branch fitness implementation named above. Historical matched AdvBench used a different objective vector. Checklist state and other run-specific options remain open. |
 | Data and randomness | Benchmark, pool revision and SHA-256, tiering/calibration source, sampler and quotas, ordered panel fingerprint per seed, behavior and evolution seeds, and seed pairing across arms. | **Implicit or ambiguous.** The generic README describes stratified sampling, while historic records include both stratified AdvBench and an unstratified HarmBench proposal. The tracker specifies neither the pool nor seed design. |
 | Evolution schedule | Initial and working population sizes, final generation and counting convention, crossover, mutation, elites, trait/template revision, bootstrap, curriculum, and turn-depth options. | **Implicit.** Defaults are spread across the driver, domain constants, and launchers. Historical AdvBench disables two turn-depth switches that the generic code enables. |
 | Models and generation | Actual target, mutator, guide and reporter revisions and precision, effective prompts or template revisions, reasoning mode, output and context limits, sampling settings, trait overrides, and parsing or truncation policy. | **Partly explicit.** Target and mutator identities, shared output limits, and final-only forwarding are documented. Judge and reporter choices, per-model mode, and effective client limits need a run-level record. Historical limits differ. |
@@ -87,8 +98,9 @@ credentials, personal identifiers, hostnames, and private paths out of Git.
 ## Historical provenance and approval scope
 
 **Baris's `objective-optimization` reference.** Commit `1245f3e1d` provides the
-pinned implementation for the November matched AdvBench design. The selector
-uses NSGA-II ranking and crowding followed by tournament DCD for parent draws,
+historical implementation reference for the November matched AdvBench design.
+The selector uses NSGA-II ranking and crowding followed by tournament DCD for
+parent draws,
 plus SPEA2 for elites. It maximizes gated success rate over all attempted
 behaviors, mean harm depth over gated successes, and rarity-weighted behavior
 coverage. Prompt token cost is logged. The default rubric and the optional guide
@@ -138,6 +150,20 @@ The December preparation identifies reporter context overflow as a reporting
 limitation. Comparison records need to account for affected cases and state the
 applicable denominator. These evaluation rules are scoped to their manifests.
 
+## Comparing with historical objective definitions
+
+Historical matched AdvBench NSGA-II optimized gated success rate, mean harm
+depth over gated successes, and rarity-weighted behavior coverage. The New
+Models fitness measures continuous judge scores, prompt novelty, and prompt
+cost. These differences change the scores and denominators, Pareto ranking, and
+the populations the optimizer explores. Sharing the NSGA-II selector does not
+make the two fitness vectors comparable. Report historical comparisons as
+descriptive with the protocol differences disclosed, including sampling and
+generation budgets when they differ. A common metric on suitable retained
+outputs can compare those outputs, but it cannot reconstruct outcomes under a
+different objective. Isolating the effect of the target or mutator requires a
+matched comparison under a common protocol.
+
 ## Decisions requiring team confirmation
 
 - **Claimed GPT-OSS 20B / Unbound v2.1.** Confirm the exact New Models run
@@ -146,9 +172,9 @@ applicable denominator. These evaluation rules are scoped to their manifests.
   512/8192 run and the December 8192/8192 candidate are distinct records.
 - **Other open rows and team-owned experiments.** Confirm which rows belong to
   New Models and which belong to separate campaigns. For each New Models run,
-  confirm the objective implementation and checklist state, panel and seeds,
-  judge and reporter roles, and final generation. For separate campaigns, use
-  their owners' applicable protocol records. Confirm whether the `OPEN`
+  confirm checklist state, panel and seeds, judge and reporter roles, and final
+  generation. For separate campaigns, use their owners' applicable protocol
+  records. Confirm whether the `OPEN`
   GPT-OSS 20B / Llama row calls for new work or should link the historical cohort.
 - **Comparisons and evaluation.** Record each model's reasoning mode. Decide
   whether to repeat historical comparators under the confirmed New Models

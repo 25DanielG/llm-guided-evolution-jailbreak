@@ -18,9 +18,10 @@ These rules apply repository-wide to tracked scientific experiments, model integ
 
 - Resolve the approved protocol for the specific experiment before preparing its
   launch. For the [current New Models campaign](scientific-protocol.md#current-new-models-campaign),
-  set `JB_SELECTION=nsga2` explicitly. Verify the effective selector and objective
-  definitions against the pinned run implementation. Use each historical run's
-  recorded selector for reproduction or continuation.
+  set `JB_SELECTION=nsga2` explicitly and use the main-branch fitness implementation
+  recorded in the December 4 decision. Verify the resolved settings against the
+  pinned run implementation. Reproductions and continuations use the historical
+  run's recorded selector and objective implementation.
 - Treat launcher defaults, examples, other team members’ branches, and historical runs as evidence of their own scope. If the intended protocol is missing or a material setting conflicts, record the discrepancy and get team confirmation for that setting before running. Record any approved change under a new protocol revision and preserve the prior record.
 - Choose hardware using the model inventory and hardware allocation procedure. There is no fixed GPU count for every experiment.
 - Reuse applicable validation evidence rather than repeating standalone infrastructure qualification jobs for equivalent configurations.

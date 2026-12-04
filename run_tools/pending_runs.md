@@ -84,7 +84,8 @@ protocol for separate campaigns, historical reproductions, and continuations.
 - Select the exact checkpoints and precision from the corresponding tracker row and the model inventory. Record the actual revisions used.
 - For the current New Models campaign, set `JB_SELECTION=nsga2` explicitly and
   follow the [New Models protocol decision](scientific-protocol.md#current-new-models-campaign).
-  Use the linked run manifest for objectives, sampling, and other scientific
+  Use the main-branch fitness implementation recorded in the December 4 decision.
+  Use the linked run manifest for checklist state, sampling, and other scientific
   settings. Verify the effective values before submission. Record team agreement
   for material changes in the new protocol revision.
 - A row represents one target–mutator combination, not a single scheduler job.
