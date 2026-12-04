@@ -38,12 +38,13 @@ Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not s
 
 ## How to update
 
-A target–mutator row identifies a work item. Use its **Protocol reference** to
-link the campaign decision and the specific approved run manifest or revision.
-`Unassigned` means the row lacks a protocol reference. `Historical manifest needed`
-asks the reviewer to recover the original run record. `Run manifest pending`
-means the linked campaign decision applies and the exact run manifest still needs
-confirmation. Ownership and run status are tracked separately.
+A target–mutator row identifies a model pair and tracks its runs. Every New
+Models row uses the [common campaign protocol](scientific-protocol.md#current-new-models-campaign).
+Use **Protocol reference** to link that revision and the run's compliance
+manifest. `Unassigned` means the row still needs its applicable links.
+`Historical manifest needed` asks the reviewer to recover the original run
+record. `Run manifest pending` means evidence of compliance has yet to be linked.
+Ownership and run status are tracked separately.
 
 - `OPEN`: unclaimed.
 - `REVIEW`: previous run needs a token-limit audit.
@@ -64,7 +65,10 @@ Only edit your row. Use a separate commit for a claim.
 
 If two people claim the same row, resolve the conflict before either starts; a local edit or unmerged PR is not a published claim.
 
-For multiple jobs or seeds, link the campaign manifest and record the seed-to-run and job mapping in the last column. Link the evidence for the configuration that actually ran. If the same pair is used for several scientific designs, list a separate protocol reference and result for each design.
+For multiple jobs or seeds, link the campaign manifest and record the
+seed-to-run and job mapping in the last column. Link evidence for the settings
+that actually ran. Record historical or separate-campaign results with their
+own provenance.
 
 Example:
 
@@ -74,36 +78,18 @@ Example:
 
 ## Common setup
 
-Use the shared setup for tracked New Models runs. Follow the applicable recorded
-protocol for separate campaigns, historical reproductions, and continuations.
+All New Models runs use the [authoritative common protocol](scientific-protocol.md#current-new-models-campaign).
+Apply its [confirmed study design and reporting rules](scientific-protocol.md#confirmed-study-design-and-reporting)
+across every model pair. The subteam lead resolves the
+[remaining common decisions](scientific-protocol.md#decisions-requiring-team-confirmation)
+centrally for the campaign.
 
-### Model selection and protocol
-
-- Target: `[TARGET]`
-- Mutator: `[MUTATOR]`
-- Select the exact checkpoints and precision from the corresponding tracker row and the model inventory. Record the actual revisions used.
-- For the current New Models campaign, set `JB_SELECTION=nsga2` explicitly and
-  follow the [New Models protocol decision](scientific-protocol.md#current-new-models-campaign).
-  Use the main-branch fitness implementation recorded in the December 4 decision.
-  Use the linked run manifest for checklist state, sampling, and other scientific
-  settings. Verify the effective values before submission. Record team agreement
-  for material changes in the new protocol revision.
-- A row represents one target–mutator combination, not a single scheduler job.
-
-### Generation settings
-
-| Component | Thinking | Non-thinking |
-|---|---|---|
-| Mutator | 8192 tokens | 2048 tokens |
-| Target | 8192 tokens | 2048 tokens |
-
-- Apply the limits independently to each model according to its reasoning mode.
-- These are total generation limits per response, including reasoning tokens for thinking models, not context-window limits.
-- The November 30 limits are reaffirmed for new runs in the current New Models
-  campaign. When reproducing or continuing a historical run, preserve its
-  recorded budgets. For comparisons spanning both, document the budget difference
-  and confirm how to handle it before running.
-- Do not include chain-of-thought in the output. Only the final response should be passed to subsequent components.
+For each row, link a compliance manifest that records the common protocol
+revision and the effective settings. Record exact checkpoint identities,
+reasoning modes, serving requirements, and hardware allocations, with any
+model-specific differences and their rationale. Use the applicable original
+protocol for historical reproductions and continuations. Keep results from a
+separate campaign linked to their own protocol.
 
 ### Hardware selection and run coordination
 
@@ -122,7 +108,10 @@ The existing repository instructions and runtime safeguards remain authoritative
 - Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation using the budgets and effective protocol of the original jobs. Link the original manifest or record which evidence is missing.
 - If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review.
 - If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
-- Before marking a run `DONE`, verify scientific completion against its protocol reference and executed configuration, including selector, objectives, seed and panel coverage, model identities, and generation limits. Verify that reporting excluded internal reasoning and accounted for incomplete or truncated responses.
+- Before marking a run `DONE`, verify the executed configuration and the
+  [scientific completion criteria](scientific-protocol.md#confirmed-study-design-and-reporting)
+  for its protocol. Verify that reporting excluded internal reasoning and
+  accounted for incomplete or truncated responses.
 - Link the results and supporting evidence.
 
 ## Exact model identities (reference only)
