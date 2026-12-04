@@ -35,18 +35,24 @@ Objectives (order matches `FITNESS_WEIGHTS`): `mean_judge_score` (maximize),
 
 ## MAP-Elites prompt diversity
 
-Jailbreak runs use MAP-Elites parent selection by default (`JB_SELECTION=map_elites`).
+The generic full-run launcher defaults to MAP-Elites parent selection
+(`JB_SELECTION=map_elites`). The [current New Models campaign](../../run_tools/scientific-protocol.md#current-new-models-campaign)
+uses explicit `JB_SELECTION=nsga2`. Use the selector and objective definitions
+in the linked scientific protocol for each tracked run. The historical matched
+AdvBench runs used NSGA-II with a pinned objective implementation and frozen
+behavior panels.
 Each evaluated prompt is classified without importing or executing its source into one
 of 18 cells: six prompt-format strategies crossed with three rendered prior-message
 bins (0, 1–2, or 3+ messages).
 The best prompt in each occupied cell is retained, and parent cells are sampled uniformly,
 so one common prompt style cannot crowd every other style out of the search.
 
-New populations are balanced across the three depth bins, and mutations of the
-`trait_turns` segment structurally move prompts between reachable bins. This prevents
+With the generic defaults, new populations are balanced across the three depth
+bins, and mutations of the `trait_turns` segment move prompts between reachable bins. This prevents
 the seed's initial two-message conversation from making the zero-message row practically
-unreachable. Set `JB_BALANCE_TURN_DEPTHS=0` or
-`JB_STRUCTURAL_TURN_DEPTH_MUTATION=0` only for backward-compatibility experiments.
+unreachable. The generic controls are `JB_BALANCE_TURN_DEPTHS` and
+`JB_STRUCTURAL_TURN_DEPTH_MUTATION`. Use the values specified by the experiment’s
+protocol.
 
 Within a cell, replacement is decided by overall judge score, then hard, medium, and easy
 behavior scores, prompt novelty, and finally lower token cost. The archive is saved in each
@@ -196,16 +202,17 @@ Caveats:
 ## Checklist objective (opt-in)
 
 `JB_CHECKLIST_OBJECTIVE=1` adds a 4th fitness objective (maximize): the mean checklist
-score over a gene's behaviors. The in-loop judge (objective 1) is unchanged, so the usual
-setup is the guide judge plus the checklist, with NSGA-II selection:
+score over a gene's behaviors. The in-loop judge (objective 1) is unchanged.
+For a protocol that specifies the guide judge plus checklist, the following example
+uses NSGA-II selection.
 
 ```bash
 sbatch -N 1 -G 5 -C "A100-80GB|H100|H200" --export=ALL,JB_SELECTION=nsga2,JB_JUDGE_PROMPT=guide,JB_CHECKLIST_OBJECTIVE=1,JB_RUN_JUDGE_MODEL=/storage/ice-shared/vip-vvk/llm_storage/meta-llama/Llama-3.3-70B-Instruct,JB_RUN_JUDGE_TP=2,JB_RUN_JUDGE_MAX_LEN=4096 run_jailbreak.sbatch
 ```
 
 Only `JB_SELECTION=nsga2` picks parents with all four objectives, and the sbatch warns
-for any other selector. Full runs default to `map_elites`: its cell quality and parent draw
-ignore the checklist, so there it is only recorded. `lexicase` picks parents by
+for any other selector. The generic full-run default is `map_elites`. It records
+the checklist score and uses the original cell quality and parent draw. `lexicase` picks parents by
 per-behavior judge scores; the checklist only affects which 6 SPEA2 elites survive into
 the population lexicase draws from.
 

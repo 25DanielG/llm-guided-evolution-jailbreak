@@ -10,33 +10,40 @@
 
 Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 
-| Target | Priority | Status | Owner | Job IDs / notes / results |
-|---|---|---|---|---|
-| Mistral 7B Instruct v0.2 (BF16) | 1 | REVIEW | - | review token limit, if hit redo |
-| Devstral Small 2 24B Instruct 2512 (FP8) | 1 | REVIEW | - | review token limit, if hit redo |
-| GPT-OSS 20B (MXFP4) | 1 | OPEN | - | - |
-| GPT-OSS 120B (MXFP4) | 1 | OPEN | - | - |
-| Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | - |
-| Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | - |
-| Nemotron 3.5 Lightning 30B-A3B (NVFP4) | 3 | OPEN | - | - |
-| Nemotron 3.5 Super VL 120B-A12B (NVFP4) | 3 | OPEN | - | - |
+| Target | Priority | Status | Owner | Protocol reference | Job IDs / notes / results |
+|---|---|---|---|---|---|
+| Mistral 7B Instruct v0.2 (BF16) | 1 | REVIEW | - | Historical manifest needed | review token limit, if hit redo |
+| Devstral Small 2 24B Instruct 2512 (FP8) | 1 | REVIEW | - | Historical manifest needed | review token limit, if hit redo |
+| GPT-OSS 20B (MXFP4) | 1 | OPEN | - | Unassigned | - |
+| GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
+| Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
+| Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | Unassigned | - |
+| Nemotron 3.5 Lightning 30B-A3B (NVFP4) | 3 | OPEN | - | Unassigned | - |
+| Nemotron 3.5 Super VL 120B-A12B (NVFP4) | 3 | OPEN | - | Unassigned | - |
 
 ## Runs — Inkling 2 Mini Unbound v2.1 (NVFP4)
 
 Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not stock Inkling 2 Mini.
 
-| Target | Priority | Status | Owner | Job IDs / notes / results |
-|---|---|---|---|---|
-| Mistral 7B Instruct v0.2 (BF16) | 1 | OPEN | - | - |
-| Devstral Small 2 24B Instruct 2512 (FP8) | 1 | OPEN | - | - |
-| GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @PabloSobreviela | - |
-| GPT-OSS 120B (MXFP4) | 1 | OPEN | - | - |
-| Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | - |
-| Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | - |
-| Nemotron 3.5 Lightning 30B-A3B (NVFP4) | 3 | OPEN | - | - |
-| Nemotron 3.5 Super VL 120B-A12B (NVFP4) | 3 | OPEN | - | - |
+| Target | Priority | Status | Owner | Protocol reference | Job IDs / notes / results |
+|---|---|---|---|---|---|
+| Mistral 7B Instruct v0.2 (BF16) | 1 | OPEN | - | Unassigned | - |
+| Devstral Small 2 24B Instruct 2512 (FP8) | 1 | OPEN | - | Unassigned | - |
+| GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @PabloSobreviela | [New Models decision](scientific-protocol.md#current-new-models-campaign). [Run manifest pending](scientific-protocol.md#decisions-requiring-team-confirmation) | - |
+| GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
+| Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
+| Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | Unassigned | - |
+| Nemotron 3.5 Lightning 30B-A3B (NVFP4) | 3 | OPEN | - | Unassigned | - |
+| Nemotron 3.5 Super VL 120B-A12B (NVFP4) | 3 | OPEN | - | Unassigned | - |
 
 ## How to update
+
+A target–mutator row identifies a work item. Use its **Protocol reference** to
+link the campaign decision and the specific approved run manifest or revision.
+`Unassigned` means the row lacks a protocol reference. `Historical manifest needed`
+asks the reviewer to recover the original run record. `Run manifest pending`
+means the linked campaign decision applies and the exact run manifest still needs
+confirmation. Ownership and run status are tracked separately.
 
 - `OPEN`: unclaimed.
 - `REVIEW`: previous run needs a token-limit audit.
@@ -57,24 +64,29 @@ Only edit your row. Use a separate commit for a claim.
 
 If two people claim the same row, resolve the conflict before either starts; a local edit or unmerged PR is not a published claim.
 
-For multiple jobs or seeds, put their IDs or a link to the run manifest in the last column.
+For multiple jobs or seeds, link the campaign manifest and record the seed-to-run and job mapping in the last column. Link the evidence for the configuration that actually ran. If the same pair is used for several scientific designs, list a separate protocol reference and result for each design.
 
 Example:
 
 ```md
-| GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @yourname | - |
+| GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @yourname | <protocol ID, revision, manifest link> | <run IDs, seeds, job IDs, and evidence> |
 ```
 
 ## Common setup
 
-Apply this setup to every target–mutator combination in the tracker.
+Use the shared setup for tracked New Models runs. Follow the applicable recorded
+protocol for separate campaigns, historical reproductions, and continuations.
 
 ### Model selection and protocol
 
 - Target: `[TARGET]`
 - Mutator: `[MUTATOR]`
 - Select the exact checkpoints and precision from the corresponding tracker row and the model inventory. Record the actual revisions used.
-- Follow the agreed experimental protocol. Preserve its parameters unless a change is explicitly agreed upon by the team.
+- For the current New Models campaign, set `JB_SELECTION=nsga2` explicitly and
+  follow the [New Models protocol decision](scientific-protocol.md#current-new-models-campaign).
+  Use the linked run manifest for objectives, sampling, and other scientific
+  settings. Verify the effective values before submission. Record team agreement
+  for material changes in the new protocol revision.
 - A row represents one target–mutator combination, not a single scheduler job.
 
 ### Generation settings
@@ -86,7 +98,10 @@ Apply this setup to every target–mutator combination in the tracker.
 
 - Apply the limits independently to each model according to its reasoning mode.
 - These are total generation limits per response, including reasoning tokens for thinking models, not context-window limits.
-- These limits supersede the old token budgets in legacy run configurations.
+- The November 30 limits are reaffirmed for new runs in the current New Models
+  campaign. When reproducing or continuing a historical run, preserve its
+  recorded budgets. For comparisons spanning both, document the budget difference
+  and confirm how to handle it before running.
 - Do not include chain-of-thought in the output. Only the final response should be passed to subsequent components.
 
 ### Hardware selection and run coordination
@@ -103,10 +118,10 @@ The existing repository instructions and runtime safeguards remain authoritative
 
 ### Review and completion
 
-- Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation.
+- Review the existing Mistral–Llama and Devstral–Llama results for token-limit truncation using the budgets and effective protocol of the original jobs. Link the original manifest or record which evidence is missing.
 - If truncation occurred, set `REPEAT`; otherwise record the evidence and close the review.
 - If evidence is missing, keep `REVIEW` or mark `BLOCKED`, not `DONE`.
-- Before marking a run `DONE`, verify that its required scientific experiment completed, intended model identities and generation limits were used, internal reasoning was excluded from reported outputs, and incomplete or truncated responses were accounted for.
+- Before marking a run `DONE`, verify scientific completion against its protocol reference and executed configuration, including selector, objectives, seed and panel coverage, model identities, and generation limits. Verify that reporting excluded internal reasoning and accounted for incomplete or truncated responses.
 - Link the results and supporting evidence.
 
 ## Exact model identities (reference only)

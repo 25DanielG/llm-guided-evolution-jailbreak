@@ -1,10 +1,11 @@
 # Run tools
 
-What you need to claim and track runs, choose models and GPUs, and keep that information accurate.
+Resolve the scientific protocol, claim and track runs, and choose compatible models and GPUs.
 
 | File | Use it for |
 | --- | --- |
-| [pending_runs.md](pending_runs.md) | Shared team run tracker: priorities, assignments, run status, common experimental settings, job IDs, and results. |
+| [pending_runs.md](pending_runs.md) | Shared tracker for assignments, protocol references, job IDs, and results. |
+| [scientific-protocol.md](scientific-protocol.md) | Protocol authority, required run records, historical evidence, and decisions awaiting team confirmation. |
 | [model-inventory.md](model-inventory.md) | Reading model specifications, measured memory, qualified GPU configurations, known issues and open unknowns. Generated; do not edit. |
 | [model_inventory.json](model_inventory.json) | The same data for tools and agents. This is the file to edit. |
 | [hardware-allocation-procedure.md](hardware-allocation-procedure.md) | Choosing a GPU configuration and recording why. |
@@ -17,7 +18,7 @@ Supporting code stays in its usual place:
 
 Before starting a new experiment, check the corresponding target–mutator combination in [pending_runs.md](pending_runs.md).
 
-The tracker records priorities, mutator groups, owners, statuses, job IDs, notes, and results. Follow its common experimental setup and check for existing claims.
+Check existing claims and identify the protocol reference for the proposed run. A claim coordinates ownership. The protocol reference identifies the scientific design.
 
 **For coding agents:** If a user expresses intent to claim a run, proactively identify the corresponding row and offer to update it automatically. **Request explicit approval before editing, committing, or pushing the claim.** Once approved, enter the user's GitHub username, change the status to `CLAIMED`, commit and push the update to the shared branch, then refresh the file to verify the claim. Never claim an assigned run without coordinating with its owner.
 
@@ -25,10 +26,10 @@ Keep the tracker updated as runs progress through `QUEUED`, `RUNNING`, review, a
 
 ## Planning a run
 
-1. Check [pending_runs.md](pending_runs.md) and claim the correct target–mutator row before submitting a job.
+1. Identify the target–mutator row in [pending_runs.md](pending_runs.md) and resolve its [scientific protocol](scientific-protocol.md). Verify the effective selector, objectives, and other scientific settings against that record.
 2. Find each model in the [inventory](model-inventory.md). Check its precision rule, checkpoint state, qualified configurations and restrictions.
-3. Follow the [procedure](hardware-allocation-procedure.md): list the services, check each device, compare live scheduler estimates, then record the choice.
-4. Launch with the model's own serving document. The inventory and hardware procedure do not themselves launch or submit anything.
+3. Use the [hardware procedure](hardware-allocation-procedure.md) to check each service and device, compare live estimates, and record the allocation.
+4. Claim the correct row before submission and use the existing guarded launcher for the selected protocol and serving profiles.
 
 Look up qualified configurations from a script (standard library only):
 
