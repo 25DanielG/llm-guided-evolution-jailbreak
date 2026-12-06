@@ -12,8 +12,8 @@ Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 
 | Target | Priority | Status | Owner | Protocol reference | Job IDs / notes / results |
 |---|---|---|---|---|---|
-| Mistral 7B Instruct v0.2 (BF16) | 1 | REVIEW | - | Historical manifest needed | review token limit, if hit redo |
-| Devstral Small 2 24B Instruct 2512 (FP8) | 1 | REVIEW | - | Historical manifest needed | review token limit, if hit redo |
+| Mistral 7B Instruct v0.2 (BF16) | 1 | DONE | - |  |  |
+| Devstral Small 2 24B Instruct 2512 (FP8) | 1 | DONE | - |  |  |
 | GPT-OSS 20B (MXFP4) | 1 | OPEN | - | Unassigned | - |
 | GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
 | Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
