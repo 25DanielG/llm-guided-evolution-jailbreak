@@ -121,12 +121,18 @@ def validate_checkpoint(name, path):
         manifest = json.loads(manifest_path.read_text())
         if manifest.get("revision") != item.get("revision") or manifest.get("repo_id") != item["model_id"]:
             raise ValueError("Checkpoint integrity manifest identity does not match registry")
-        import hashlib
         for filename, expected in manifest["files"].items():
             file_path = path / filename
             if not file_path.is_file() or file_path.stat().st_size != expected["bytes"]:
                 raise ValueError(f"Checkpoint file missing or size mismatch: {file_path}")
-            digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
+            with file_path.open("rb") as stream:
+                if hasattr(hashlib, "file_digest"):
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                else:
+                    hasher = hashlib.sha256()
+                    for block in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+                        hasher.update(block)
+                    digest = hasher.hexdigest()
             if digest != expected["sha256"]:
                 raise ValueError(f"Checkpoint SHA-256 mismatch: {file_path}")
     if "revision" in item and not item.get("checkpoint_manifest"):

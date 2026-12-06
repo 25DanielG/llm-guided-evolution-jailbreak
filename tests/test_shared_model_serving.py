@@ -354,10 +354,8 @@ class SharedModelTests(unittest.TestCase):
                         model_serving.validate_checkpoint("inkling-2-mini-unbound-v21", path)
                     (path / "model.safetensors").write_bytes(payload)
                     model_serving.validate_checkpoint("inkling-2-mini-unbound-v21", path)
-                    with patch.object(Path, "read_bytes", side_effect=AssertionError("unbounded read")), \
-                         patch.object(__import__("hashlib"), "file_digest", wraps=__import__("hashlib").file_digest) as digest:
+                    with patch.object(Path, "read_bytes", side_effect=AssertionError("unbounded read")):
                         model_serving.validate_checkpoint("inkling-2-mini-unbound-v21", path)
-                    digest.assert_called_once()
                     (path / "model.safetensors").write_bytes(b"test checkpoint weighTS")
                     with pytest.raises(ValueError, match="SHA-256 mismatch"):
                         model_serving.validate_checkpoint("inkling-2-mini-unbound-v21", path)
