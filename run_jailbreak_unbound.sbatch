@@ -299,11 +299,13 @@ if [[ -n "$MUTATOR_PROFILE" ]]; then
 import pathlib
 import secrets
 import sys
+import os
 key = secrets.token_urlsafe(32)
 for name, content in ((sys.argv[1], key + '\n'),
                       (sys.argv[2], 'header = "Authorization: Bearer ' + key + '"\n')):
     path = pathlib.Path(name)
-    with path.open('x', opener=lambda file, flags: __import__('os').open(file, flags, 0o600)) as stream:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w') as stream:
         stream.write(content)
 PY
     MUT_VLLM_PID=$(start_with_retry "mutator vLLM" mutator_vllm.log \
