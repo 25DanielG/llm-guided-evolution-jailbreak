@@ -11,6 +11,7 @@ import argparse
 import csv
 import subprocess
 import shlex
+import sys
 import yaml
 import numpy as np
 import re
@@ -1981,7 +1982,7 @@ if __name__ == "__main__":
         update_map_elites_archive(offspring)
         write_map_elites_summary(MAP_ELITES_ARCHIVE, gen)
         if MODEL == "prompt" and "Jailbreak" in TRAIN_FILE and gen % 2 == 0:
-            subprocess.run(["uv", "run", "python", os.path.join(SOTA_ROOT, "audit.py"),
+            subprocess.run([sys.executable, os.path.join(SOTA_ROOT, "audit.py"),
                             "--run-id", RUN_ID, "--generation", str(gen)], check=True)
         GLOBAL_DATA_HIST.update(GLOBAL_DATA.copy())
         if _survival_method in ("nsga2", "nsga2_judges"):

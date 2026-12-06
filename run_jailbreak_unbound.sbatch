@@ -197,9 +197,19 @@ fi
 # The mutator runs on the repo's own torch, not vLLM's. On Blackwell (ice-bw-gpu) that torch has no
 # kernels ("CUDA error: no kernel image is available"), every LLM mutation fails, and the run silently
 # copies parents (jb_strat_hybrid1 gens 11-16, jb_strat_hybrid3 gens 0-8). Fail fast instead.
-if ! env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" "$PACE_PYTHON" -c \
-    "import torch; assert (torch.ones(8, device='cuda') * 2).sum().item() == 16" >/dev/null 2>&1; then
-    echo "ERROR: mutator torch cannot run a CUDA kernel on this node's GPUs ($(hostname)); resubmit with -C \"A100-80GB|H100|H200\"" >&2
+KERNEL_READY=0
+for KERNEL_ATTEMPT in 1 2 3; do
+    if env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" "$PACE_PYTHON" -c \
+        "import torch; assert (torch.ones(8, device='cuda') * 2).sum().item() == 16" \
+        > mutator_torch_preflight.log 2>&1; then
+        KERNEL_READY=1
+        break
+    fi
+    sleep 10
+done
+if [[ "$KERNEL_READY" != 1 ]]; then
+    echo "ERROR: mutator torch cannot run a CUDA kernel on this node's GPUs ($(hostname))" >&2
+    tail -n 35 mutator_torch_preflight.log >&2
     exit 1
 fi
 JUDGE_EXTRA_ARGS=""
