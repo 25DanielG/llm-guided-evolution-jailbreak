@@ -14,7 +14,7 @@ Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 |---|---|---|---|---|---|
 | Mistral 7B Instruct v0.2 (BF16) | 1 | DONE | - |  |  |
 | Devstral Small 2 24B Instruct 2512 (FP8) | 1 | DONE | - |  |  |
-| GPT-OSS 20B (MXFP4) | 1 | OPEN | - | Unassigned | - |
+| GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @Thriftway | [New Models protocol](scientific-protocol.md#current-new-models-campaign) | 3 seeds (0, 1, 2) planned |
 | GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
 | Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
 | Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | Unassigned | - |
