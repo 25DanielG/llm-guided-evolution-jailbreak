@@ -66,6 +66,7 @@ export PATH="${PACE_UV_BIN_DIR:-$HOME/.local/bin}:$PATH"  # uv + vllm CLIs
 export UV_CACHE_DIR="${TMPDIR:-/tmp}/uv-cache-${SLURM_JOB_ID}"
 mkdir -p "$UV_CACHE_DIR"
 export PYTHONPATH="$SLURM_SUBMIT_DIR/.appdeps${PYTHONPATH:+:$PYTHONPATH}"
+export JB_GENE_PYTHON="$PACE_PYTHON"
 
 # FlashInfer's sampler JIT-compiles with 'ninja' (absent on nodes) -> use native sampler.
 export VLLM_USE_FLASHINFER_SAMPLER=0

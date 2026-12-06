@@ -10,6 +10,7 @@ import pickle
 import argparse
 import csv
 import subprocess
+import shlex
 import yaml
 import numpy as np
 import re
@@ -183,6 +184,15 @@ def generate_template(PROB_EOT, GEN_COUNT, TOP_N_GENES, SOTA_ROOT, SEED_NETWORK,
         template_txt = f'{template_txt}\n{rules_txt}'
     return template_txt, mute_type
 
+def gene_python_command():
+    gene_python = os.getenv('JB_GENE_PYTHON')
+    if not gene_python:
+        return 'uv run python'
+    if not os.path.isabs(gene_python) or not os.access(gene_python, os.X_OK):
+        raise ValueError('JB_GENE_PYTHON must be an executable absolute path')
+    return shlex.quote(gene_python)
+
+
 def write_bash_script(llm_model,
                       job_name,
                       input_filename_x=f'{SOTA_ROOT}/{SEED_NETWORK}',
@@ -194,6 +204,8 @@ def write_bash_script(llm_model,
                      ):
     
     print("WRITING write_bash_script, llm_model: ", llm_model)
+
+    python_command = gene_python_command()
 
     def fetch_gene(filepath):
         return os.path.basename(filepath).replace(f'{MODEL}_','').replace('.py','')
@@ -217,14 +229,14 @@ def write_bash_script(llm_model,
         with open(file_path, 'w') as file:
             file.write(template_txt)
         temp_text = f'{python_file} {input_filename_x} {output_filename} {file_path} --top_p {top_p} --temperature {temperature}'
-        python_runline = f"uv run python {temp_text} --apply_quality_control '{QC_CHECK_BOOL}' --llm_model {llm_model} --operator {mute_type}"
+        python_runline = f"{python_command} {temp_text} --apply_quality_control '{QC_CHECK_BOOL}' --llm_model {llm_model} --operator {mute_type}"
     elif python_file=='src/llm_crossover.py':
         gene_id_parent2 = fetch_gene(input_filename_y)
         GLOBAL_DATA_ANCESTRY = update_ancestry(gene_id_child, gene_id_parent, GLOBAL_DATA_ANCESTRY, 
                                                 mutation_type=None, gene_id_parent2=gene_id_parent2)
         
         temp_text = f"{python_file} {input_filename_x} {input_filename_y} {output_filename} --top_p {top_p} --temperature {temperature}"
-        python_runline = f"uv run python {temp_text} --apply_quality_control '{QC_CHECK_BOOL}' --llm_model {llm_model}"
+        python_runline = f"{python_command} {temp_text} --apply_quality_control '{QC_CHECK_BOOL}' --llm_model {llm_model}"
     else:
         raise ValueError("Invalid python_file argument")
     config = load_yaml()
@@ -485,7 +497,13 @@ def create_individual(
 def submit_run(gene_id):
     def write_bash_script_py(gene_id, train_file=f'{TRAIN_FILE}'):
         model_file_override = RUNLINE_TMP.format(MODEL, gene_id) 
-        python_runline = EVAL_RUNLINE.format(train_file, model_file_override, VARIANT_DIR=VARIANT_DIR)
+        eval_runline = EVAL_RUNLINE
+        if os.getenv('JB_GENE_PYTHON'):
+            prefix = 'uv run python'
+            if not eval_runline.startswith(prefix + ' '):
+                raise ValueError('Unsupported EVAL_RUNLINE prefix for JB_GENE_PYTHON')
+            eval_runline = gene_python_command() + eval_runline[len(prefix):]
+        python_runline = eval_runline.format(train_file, model_file_override, VARIANT_DIR=VARIANT_DIR)
         if MODEL == "prompt" and "Jailbreak" in TRAIN_FILE:
             python_runline += f" --generation {CURRENT_GENERATION} --run-id {RUN_ID}"
             ref = CHILD_REFS.get(gene_id)
