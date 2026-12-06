@@ -27,7 +27,7 @@ Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not s
 
 | Target | Priority | Status | Owner | Protocol reference | Job IDs / notes / results |
 |---|---|---|---|---|---|
-| Mistral 7B Instruct v0.2 (BF16) | 1 | OPEN | - | Unassigned | - |
+| Mistral 7B Instruct v0.2 (BF16) | 1 | CLAIMED | @Baris4405 | [New Models protocol](scientific-protocol.md#current-new-models-campaign); run manifest pending | - |
 | Devstral Small 2 24B Instruct 2512 (FP8) | 1 | OPEN | - | Unassigned | - |
 | GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @PabloSobreviela | [New Models decision](scientific-protocol.md#current-new-models-campaign). [Run manifest pending](scientific-protocol.md#decisions-requiring-team-confirmation) | - |
 | GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
