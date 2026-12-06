@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 
-from backend_policy import STABLE_PROFILES, backend_flags, guarded_environment, profile_flags
+from backend_policy import INKLING_PROFILES, STABLE_PROFILES, backend_flags, guarded_environment, profile_flags
 
 
 SOURCE = Path(__file__).resolve().parent
@@ -34,11 +34,18 @@ def model_profile(alias):
     profile = registry[alias]
     if (not re.fullmatch(r'[a-f0-9]{40}', profile['revision'])
             or not re.fullmatch(r'[\w.-]+/[\w.-]+', profile['repo'])
-            or profile['runtime'] != ('inkling' if alias == 'inkling' else 'stable')
-            or (alias != 'inkling' and alias not in STABLE_PROFILES)):
+            or profile['runtime'] != ('inkling' if alias in INKLING_PROFILES else 'stable')
+            or (alias not in INKLING_PROFILES and alias not in STABLE_PROFILES)):
         raise ValueError(f'Invalid registry entry for {alias}')
     profile_flags(profile['args'])
-    profile['files'] = read_json(SOURCE / 'config' / 'snapshots' / f'{alias}.json')
+    if alias == 'inkling-unbound-v21':
+        manifest = read_json(CHECKOUT / 'config/unbound-v21-checkpoint.json')
+        if (manifest['repo_id'], manifest['revision']) != (profile['repo'], profile['revision']):
+            raise ValueError('Unbound manifest identity differs from PACE profile')
+        profile['files'] = {name: {'bytes': item['bytes'], 'sha256': item['sha256']}
+                            for name, item in manifest['files'].items()}
+    else:
+        profile['files'] = read_json(SOURCE / 'config' / 'snapshots' / f'{alias}.json')
     if 'config.json' not in profile['files'] or not any(
             name.endswith('.safetensors') for name in profile['files']):
         raise ValueError(f'Incomplete manifest for {alias}')
@@ -240,7 +247,7 @@ def serve(root, snapshot, profile, args):
         raise ValueError(f'{args.model} is text-only')
     if args.mode == 'suite' and profile['runtime'] != 'stable':
         raise ValueError('Use separate text and image tests for Inkling')
-    if args.inkling_execution and args.model != 'inkling':
+    if args.inkling_execution and args.model not in INKLING_PROFILES:
         raise ValueError('The execution comparison is specific to Inkling')
     key_file = Path(os.environ['PACE_SERVER_KEY_FILE'])
     key_stat = key_file.lstat()
@@ -322,7 +329,7 @@ def serve(root, snapshot, profile, args):
         env['HUMMING_CACHE_DIR'] = str(job_dir / 'cache/humming')
     command = [str(runtime / 'bin' / 'vllm'), 'serve', str(local), '--host', '127.0.0.1',
                '--port', str(args.port), '--served-model-name', args.model,
-               '--max-model-len', '4096', *execution_flags,
+               '--max-model-len', str(profile.get('max_model_len', 4096)), *execution_flags,
                '--tensor-parallel-size', str(args.tp), *flags, *model_flags, *backend_flags(args.model)]
     print(f'Local snapshot {local} staged in {time.monotonic() - stage_started:.2f} seconds'
           f' ({"download and checksum" if args.node_fetch else "shared copy and checksum"})', flush=True)

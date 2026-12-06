@@ -1785,6 +1785,11 @@ if __name__ == "__main__":
     parser.add_argument('--checkpoint-file', help='Explicit trusted checkpoint_gen_N.pkl for strict recovery')
     # Parse the arguments
     args = parser.parse_args()
+    evolution_seed = os.getenv('JB_EVOLUTION_SEED')
+    if evolution_seed is not None:
+        from src.evolution_seed import apply_evolution_seed
+        evolution_seed = apply_evolution_seed(evolution_seed)
+        print(f'Evolution seed: {evolution_seed}', flush=True)
     RUN_ID = args.run_id
     llm_model = args.llm_model
     os.environ['JB_RESUME_MODE'] = args.resume_mode

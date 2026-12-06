@@ -31,6 +31,7 @@ BACKEND_FLAGS = [
     '--attention-backend', 'FLASH_ATTN', '--moe-backend', 'humming',
     '--linear-backend', 'humming', '--worker-cls', 'guarded_worker.Worker',
 ]
+INKLING_PROFILES = frozenset({'inkling', 'inkling-unbound-v21'})
 # Per-model choices reviewed against the exact wheel. Stable runs cannot
 # substitute a generic "auto" policy for one of these worker profiles.
 STABLE_PROFILES = {
@@ -65,7 +66,7 @@ def profile_flags(args):
 
 
 def backend_flags(alias):
-    if alias == 'inkling':
+    if alias in INKLING_PROFILES:
         return BACKEND_FLAGS
     _, linear, mamba, tool = STABLE_PROFILES[alias]
     flags = [

@@ -13,7 +13,7 @@ from validate import red_png
 
 class CheckpointTests(unittest.TestCase):
     def test_registry_has_pinned_weight_and_config_files(self):
-        for alias in ('inkling', 'lightning', 'muse', 'super-vl'):
+        for alias in ('inkling', 'inkling-unbound-v21', 'lightning', 'muse', 'super-vl'):
             with self.subTest(alias=alias):
                 profile = model_profile(alias)
                 self.assertRegex(profile['revision'], r'^[0-9a-f]{40}$')
@@ -28,6 +28,10 @@ class CheckpointTests(unittest.TestCase):
                     else:
                         self.assertRegex(data['git_blob'], r'^[0-9a-f]{40}$')
         self.assertNotIn('mtp.safetensors', model_profile('inkling')['files'])
+        unbound = model_profile('inkling-unbound-v21')
+        self.assertEqual(unbound['runtime'], 'inkling')
+        self.assertEqual(unbound['max_model_len'], 40960)
+        self.assertEqual(unbound['revision'], 'ef74b44edd2851b8e8d221a7313f36c419590430')
 
     def test_verify_fails_for_same_size_corruption(self):
         with tempfile.TemporaryDirectory() as directory:

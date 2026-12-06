@@ -1,4 +1,20 @@
 {
+  "inkling-unbound-v21": {
+    "repo": "nokeepai/Inkling-2-Mini-Unbound",
+    "revision": "ef74b44edd2851b8e8d221a7313f36c419590430",
+    "runtime": "inkling",
+    "image": true,
+    "video": false,
+    "args": ["--reasoning-parser", "inkling"],
+    "max_model_len": 40960,
+    "allocation": {
+      "gpu": "h200",
+      "memory": "96G",
+      "walltime": "01:00:00",
+      "validation": "text",
+      "source": "shared"
+    }
+  },
   "inkling": {
     "repo": "thinkingmachines/Inkling-2-Mini",
     "revision": "c9d028302cd0f035fdf8e7e91f089a4ce94d2195",
