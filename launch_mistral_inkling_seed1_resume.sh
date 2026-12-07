@@ -46,4 +46,4 @@ test -d .appdeps/google/genai
 test -d .appdeps/deap
 test -f "$RUN_ID/ckpt/checkpoint_gen_3.json"
 test "$(sha256sum sota/Jailbreak/behaviors/curated.csv | cut -d' ' -f1)" = 9918b302dca8523a4b830ed8f7dcaad941794494f7affd6b815215ae664000f6
-sbatch --account=ece --partition=coe-gpu --qos=coe-ice --export=ALL run_jailbreak_unbound.sbatch
+sbatch --account=ece --partition=coe-gpu --qos=coe-ice --export=ALL "$@" run_jailbreak_unbound.sbatch

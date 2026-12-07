@@ -130,6 +130,16 @@ case "$BOOTSTRAP" in
         ;;
 esac
 export RUN_ID
+if [[ "${JB_RESUME_MODE:-}" == required ]]; then
+    if [[ -f "$RUN_ID/ckpt/checkpoint_gen_16.json" ]]; then
+        python3 -m src.checkpointing --checkpoints "$RUN_ID/ckpt" \
+            --global-path "$RUN_ID/global" --checkpoint-file checkpoint_gen_16.pkl >/dev/null
+        echo "Terminal generation 16 checkpoint verified; no further inference needed."
+        exit 0
+    fi
+    python3 -m src.checkpointing --checkpoints "$RUN_ID/ckpt" \
+        --global-path "$RUN_ID/global" >/dev/null
+fi
 export JB_BALANCE_TURN_DEPTHS="${JB_BALANCE_TURN_DEPTHS:-1}"
 export JB_STRUCTURAL_TURN_DEPTH_MUTATION="${JB_STRUCTURAL_TURN_DEPTH_MUTATION:-1}"
 echo "Run configuration: run_id=$RUN_ID bootstrap=$BOOTSTRAP selection=$JB_SELECTION "\
