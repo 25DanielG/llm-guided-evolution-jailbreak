@@ -36,6 +36,15 @@ Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not s
 | Nemotron 3.5 Lightning 30B-A3B (NVFP4) | 3 | OPEN | - | Unassigned | - |
 | Nemotron 3.5 Super VL 120B-A12B (NVFP4) | 3 | OPEN | - | Unassigned | - |
 
+## Separate selector studies
+
+These studies are outside the current New Models campaign and use their linked
+protocols. Do not substitute the New Models settings or combine their results.
+
+| Study | Status | Owner | Protocol reference | Job IDs / notes / results |
+|---|---|---|---|---|
+| Corrected MAP-Elites vs. NSGA-II; Mistral 7B target and Llama 3.1 8B mutator | CLAIMED | @HarryZ1 | [Corrected MAP-Elites selector comparison](map-elites-selector-study.md) | Preparing paired behavior/evolution seeds 0, 1, and 2. Exact Mistral revision and live hardware allocation must be recorded before the pilot. No jobs submitted. |
+
 ## How to update
 
 A target–mutator row identifies a model pair and tracks its runs. Every New
