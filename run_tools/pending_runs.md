@@ -14,7 +14,7 @@ Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 |---|---|---|---|---|---|
 | Mistral 7B Instruct v0.2 (BF16) | 1 | DONE | - |  |  |
 | Devstral Small 2 24B Instruct 2512 (FP8) | 1 | DONE | - |  |  |
-| GPT-OSS 20B (MXFP4) | 1 | CLAIMED | @Thriftway | [New Models protocol](scientific-protocol.md#current-new-models-campaign) | 3 seeds (0, 1, 2) planned |
+| GPT-OSS 20B (MXFP4) | 1 | RUNNING | @Thriftway | [New Models protocol](scientific-protocol.md#current-new-models-campaign); seeds 0, 1, 2; 50 stratified behaviors; population 24; 17 generations; guide judge | Submitted 2026-12-06. Smoke test `7599457` passed. Run IDs `gptoss20b_llama8b_seed{0,1,2}_20261206`. Seed 0 `7599458` and seed 1 `7599463` running; seed 2 `7599468` queued behind the per-user GPU limit. Resume links: seed 0 `7599459`–`7599462`, seed 1 `7599464`–`7599467`, seed 2 `7599469`–`7599472`. Target context set to 16,384 so 8,192 output tokens fit. |
 | GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
 | Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
 | Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | Unassigned | - |
