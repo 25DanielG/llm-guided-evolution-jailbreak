@@ -29,7 +29,7 @@ Mutator: `nokeepai/Inkling-2-Mini-Unbound` (`inkling-2-mini-unbound-v21`). Not s
 |---|---|---|---|---|---|
 | Mistral 7B Instruct v0.2 (BF16) | 1 | QUEUED | @Baris4405 | [New Models protocol](scientific-protocol.md#current-new-models-campaign); [continuation chain](mistral-inkling-continuation-chain.md); strict launch manifests [seed 0](../launch_mistral_inkling_seed0_strict.sh), [seed 1](../launch_mistral_inkling_seed1_strict.sh), [seed 2](../launch_mistral_inkling_seed2_strict.sh) | No completed replicate yet. Fresh jobs `7593885`/`7593886`/`7593887` timed out after verified generation-3 commits. Resumes `7600323`/`7600324`/`7600326` plus six dependent continuation jobs per seed are queued. The batch script exits once a verified generation-16 checkpoint exists. Earlier failed attempts and fixes are in branch history; guarded Unbound text qualification `7581541` passed. |
 | Devstral Small 2 24B Instruct 2512 (FP8) | 1 | OPEN | - | Unassigned | - |
-| GPT-OSS 20B (MXFP4) | 1 | DONE | @PabloSobreviela | [New Models protocol](scientific-protocol.md#current-new-models-campaign) · [Executed manifests and validation evidence](gpt-oss-20b-inkling-completion.md#pace-provenance) | Verified 2026-12-07. All three seeds reached generation 16 and passed audit and panel validation. Final jobs `7595821` (seed 0), `7615263` (seed 1), `7613608` (seed 2). 349 verified successes across 52,050 attempted evaluations (0.67%) and 51,643 reporter-eligible evaluations (0.68%). [Per-seed results](gpt-oss-20b-inkling-completion.md#results) |
+| GPT-OSS 20B (MXFP4) | 1 | DONE | @PabloSobreviela | [New Models protocol](scientific-protocol.md#current-new-models-campaign) · [Executed manifests and validation evidence](finished%20runs/gpt-oss-20b-inkling-completion.md#pace-provenance) | Verified 2026-12-07. All three seeds reached generation 16 and passed audit and panel validation. Final jobs `7595821` (seed 0), `7615263` (seed 1), `7613608` (seed 2). 349 verified successes across 52,050 attempted evaluations (0.67%) and 51,643 reporter-eligible evaluations (0.68%). [Per-seed results](finished%20runs/gpt-oss-20b-inkling-completion.md#results) |
 | GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
 | Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
 | Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | Unassigned | - |
@@ -112,7 +112,7 @@ The existing repository instructions and runtime safeguards remain authoritative
   [scientific completion criteria](scientific-protocol.md#confirmed-study-design-and-reporting)
   for its protocol. Verify that reporting excluded internal reasoning and
   accounted for incomplete or truncated responses.
-- Link the results and supporting evidence.
+- Save the completion record in [finished runs](finished%20runs/) and link it from the tracker row.
 
 ## Exact model identities (reference only)
 

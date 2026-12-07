@@ -1,6 +1,6 @@
 # GPT-OSS 20B / Inkling 2 Mini Unbound v2.1 completion
 
-All three replicates passed the [New Models protocol](scientific-protocol.md#current-new-models-campaign) completion checks on December 7, 2026. Each reached generation 16, passed ordered benchmark panel validation, and completed all nine required audits. The guarded campaign watcher confirmed completion at 15:40 UTC.
+All three replicates passed the [New Models protocol](../scientific-protocol.md#current-new-models-campaign) completion checks on December 7, 2026. Each reached generation 16, passed ordered benchmark panel validation, and completed all nine required audits. The guarded campaign watcher confirmed completion at 15:40 UTC.
 
 ## Results
 

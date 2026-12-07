@@ -5,6 +5,7 @@ Resolve the scientific protocol, claim and track runs, and choose compatible mod
 | File | Use it for |
 | --- | --- |
 | [pending_runs.md](pending_runs.md) | Shared tracker for assignments, protocol references, job IDs, and results. |
+| [finished runs](finished%20runs/) | Verified completion records with results and evidence for runs marked `DONE`. |
 | [scientific-protocol.md](scientific-protocol.md) | Protocol authority, required run records, historical evidence, and decisions awaiting team confirmation. |
 | [model-inventory.md](model-inventory.md) | Reading model specifications, measured memory, qualified GPU configurations, known issues and open unknowns. Generated; do not edit. |
 | [model_inventory.json](model_inventory.json) | The same data for tools and agents. This is the file to edit. |
