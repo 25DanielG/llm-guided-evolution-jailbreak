@@ -21,7 +21,7 @@
 # judging its own outputs. Each get their own vLLM server on a different GPU.
 # Mutator is HF server.
 set -euo pipefail
-cd "$SLURM_SUBMIT_DIR"
+cd "${JB_RUN_WORKDIR:-$SLURM_SUBMIT_DIR}"
 : "${JB_EXPERIMENT_PYTHON:?Set the qualified experiment Python interpreter}"
 test -x "$JB_EXPERIMENT_PYTHON"
 TARGET_MODEL="${JB_RUN_TARGET_MODEL:-$HOME/scratch/llm_storage/Mistral-7B-Instruct-v0.2}"
