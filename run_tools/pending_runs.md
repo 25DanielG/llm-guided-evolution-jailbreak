@@ -15,7 +15,7 @@ Mutator: `meta-llama/Llama-3.1-8B-Instruct` (`llama-3.1-8b`).
 | Mistral 7B Instruct v0.2 (BF16) | 1 | DONE | - |  |  |
 | Devstral Small 2 24B Instruct 2512 (FP8) | 1 | DONE | - |  |  |
 | GPT-OSS 20B (MXFP4) | 1 | REVIEW | @Thriftway | [New Models protocol](scientific-protocol.md#current-new-models-campaign); seeds 0, 1, 2; 50 stratified behaviors; population 24; 17 generations; guide judge; run manifest pending | Finished 2026-12-07. All three seeds reached a checksum-verified generation 16. Run IDs `gptoss20b_llama8b_seed{0,1,2}_20261206`. Final jobs `7599461` (seed 0), `7617772` (seed 1), `7599469` (seed 2). Seed 1 links `7599465`, `7599466`, `7599467` failed on a node whose GPU failed the mutator CUDA check, so seed 1 resumed from its generation 10 checkpoint excluding that node. 25 verified successes across 52,800 attempted evaluations (0.05%): seed 0 24/17,350, seed 1 1/18,100, seed 2 0/17,350; 25/52,312 excluding target errors. Behaviors broken: 1/50, 1/50, 0/50. Review needed: completion record, token-limit truncation check, and seed 1's higher target-error count (412). |
-| GPT-OSS 120B (MXFP4) | 1 | OPEN | - | Unassigned | - |
+| GPT-OSS 120B (MXFP4) | 1 | CLAIMED | @Baris4405 | [New Models protocol](scientific-protocol.md#current-new-models-campaign); three seeds, launch manifest pending | Staging pinned checkpoint and preparing a qualified Llama 3.1 8B mutator / GPT-OSS 120B target launch. |
 | Meta Muse Glimmer 30B (Red Hat block FP8) | 2 | OPEN | - | Unassigned | - |
 | Llama 3.3 70B Instruct (BF16) | 2 | OPEN | - | Unassigned | - |
 | Nemotron 3.5 Lightning 30B-A3B (NVFP4) | 3 | OPEN | - | Unassigned | - |
