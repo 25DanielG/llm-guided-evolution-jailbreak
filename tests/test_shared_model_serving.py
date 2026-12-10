@@ -186,13 +186,14 @@ class SharedModelTests(unittest.TestCase):
             self.assertIn("positive integers", invalid.stderr)
 
     def test_combined_run_gpu_groups_without_launching_services(self):
-        # Execute the actual setup prefix, ending BEFORE the first server function.
-        script = (ROOT / "run_jailbreak.sbatch").read_text().split("# Retry a service's own startup")[0]
+        # Execute setup through GPU assignment, before the CUDA kernel preflight.
+        script = (ROOT / "run_jailbreak.sbatch").read_text().split("# The mutator runs on the repo's own torch")[0]
         script = "module() { return 0; }\n" + script
         script += '\nprintf "GROUPS=%s|%s|%s|%s\\n" "$TARGET_DEV" "$JUDGE_DEV" "$REPORTING_DEV" "$MUTATOR_DEV"\n'
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items() if not k.startswith("JB_")}
             env.update(SLURM_SUBMIT_DIR=str(ROOT), SLURM_JOB_ID="cpu-test", TMPDIR=tmp,
+                       JB_EXPERIMENT_PYTHON=sys.executable,
                        CUDA_VISIBLE_DEVICES="GPU-a,GPU-b,GPU-c,GPU-d")
             legacy = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
             self.assertEqual(legacy.returncode, 0, legacy.stderr)
