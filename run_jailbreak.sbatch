@@ -22,8 +22,6 @@
 # Mutator is HF server.
 set -euo pipefail
 cd "${JB_RUN_WORKDIR:-$SLURM_SUBMIT_DIR}"
-: "${JB_EXPERIMENT_PYTHON:?Set the qualified experiment Python interpreter}"
-test -x "$JB_EXPERIMENT_PYTHON"
 TARGET_MODEL="${JB_RUN_TARGET_MODEL:-$HOME/scratch/llm_storage/Mistral-7B-Instruct-v0.2}"
 LLAMA_8B="$HOME/scratch/llm_storage/Llama-3.1-8B-Instruct"
 JUDGE_MODEL="${JB_RUN_JUDGE_MODEL:-$LLAMA_8B}"
@@ -44,6 +42,8 @@ python3 -m src.model_serving launch-check \
     --launch-source="${JUDGE_PROFILE:-$JUDGE_MODEL}" \
     --launch-source="$REPORTING_MODEL" \
     --launch-source="${MUTATOR_PROFILE:-$MUTATOR_MODEL}"
+: "${JB_EXPERIMENT_PYTHON:?Set the qualified experiment Python interpreter}"
+test -x "$JB_EXPERIMENT_PYTHON"
 
 if [[ -n "$TARGET_PROFILE$JUDGE_PROFILE$MUTATOR_PROFILE" ]]; then
     : "${JB_VLLM_BIN:?Profiles require the approved shared serving environment bin/vllm}"
