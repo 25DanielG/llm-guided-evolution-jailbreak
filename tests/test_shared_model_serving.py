@@ -155,6 +155,8 @@ class SharedModelTests(unittest.TestCase):
     def test_profile_tp_override_matches_gpu_groups_and_launch_commands(self):
         # Run actual command construction, stopping before any server is started.
         script = (ROOT / "run_jailbreak.sbatch").read_text().split("# target vLLM (weaker model)")[0]
+        script = script[:script.index("# The mutator runs on the repo's own torch")] + \
+                 script[script.index('JUDGE_EXTRA_ARGS=""'):]
         # Staging verification alone is mocked; registry lookup and grouping are real.
         script = ('module() { return 0; }; python3() { '
                   'if [[ "$*" == "-m src.model_serving check "* ]]; then return 0; fi; '
@@ -162,9 +164,10 @@ class SharedModelTests(unittest.TestCase):
         script += '\nprintf "TARGET=%s\\n" "${TARGET_COMMAND[*]}"; printf "JUDGE=%s\\n" "${JUDGE_COMMAND[*]}"\n'
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items() if not k.startswith("JB_")}
-            env.update(REAL_PYTHON=sys.executable, SLURM_SUBMIT_DIR=str(ROOT), SLURM_JOB_ID="cpu-test",
+            env.update(REAL_PYTHON=sys.executable, SLURM_SUBMIT_DIR=str(ROOT), SLURM_JOB_ID="12345",
                        TMPDIR=tmp, CUDA_VISIBLE_DEVICES="a,b,c,d,e,f,g", JB_CUDA_MODULE="fake-cuda",
-                       JB_VLLM_BIN="/fake/bin/vllm", JB_RUN_TARGET_PROFILE="gpt-oss-120b",
+                       JB_VLLM_BIN="/fake/bin/vllm", JB_EXPERIMENT_PYTHON=sys.executable,
+                       JB_RUN_TARGET_PROFILE="gpt-oss-120b",
                        JB_RUN_JUDGE_PROFILE="gpt-oss-20b", JB_RUN_MUTATOR_PROFILE="gpt-oss-20b",
                        JB_RUN_TARGET_TP="2", JB_RUN_JUDGE_TP="2", JB_RUN_MUTATOR_TP="2")
             run = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=15)
