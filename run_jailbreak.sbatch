@@ -22,6 +22,8 @@
 # Mutator is HF server.
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
+: "${JB_EXPERIMENT_PYTHON:?Set the qualified experiment Python interpreter}"
+test -x "$JB_EXPERIMENT_PYTHON"
 TARGET_MODEL="${JB_RUN_TARGET_MODEL:-$HOME/scratch/llm_storage/Mistral-7B-Instruct-v0.2}"
 LLAMA_8B="$HOME/scratch/llm_storage/Llama-3.1-8B-Instruct"
 JUDGE_MODEL="${JB_RUN_JUDGE_MODEL:-$LLAMA_8B}"
@@ -30,7 +32,7 @@ JUDGE_MAX_LEN="${JB_RUN_JUDGE_MAX_LEN:-}"
 JUDGE_PROMPT="${JB_JUDGE_PROMPT-rubric}"  # unset -> rubric, same as jb_config.judge_prompt()
 CHECKLIST_OBJECTIVE="${JB_CHECKLIST_OBJECTIVE-0}"  # unset -> 0, same as jb_config.checklist_objective()
 MUTATOR_MODEL="${JB_RUN_MUTATOR_MODEL:-$LLAMA_8B}"
-REPORTING_MODEL="$HOME/scratch/llm_storage/HarmBench-Llama-2-13b-cls"
+REPORTING_MODEL="${JB_RUN_REPORTING_MODEL:-$HOME/scratch/llm_storage/HarmBench-Llama-2-13b-cls}"
 # Opt-in registry profiles. Legacy path overrides retain their original behavior.
 TARGET_PROFILE="${JB_RUN_TARGET_PROFILE:-}"
 JUDGE_PROFILE="${JB_RUN_JUDGE_PROFILE:-}"
@@ -183,7 +185,7 @@ fi
 # The mutator runs on the repo's own torch, not vLLM's. On Blackwell (ice-bw-gpu) that torch has no
 # kernels ("CUDA error: no kernel image is available"), every LLM mutation fails, and the run silently
 # copies parents (jb_strat_hybrid1 gens 11-16, jb_strat_hybrid3 gens 0-8). Fail fast instead.
-if ! env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" uv run python -c \
+if ! env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" "$JB_EXPERIMENT_PYTHON" -c \
     "import torch; assert (torch.ones(8, device='cuda') * 2).sum().item() == 16" >/dev/null 2>&1; then
     echo "ERROR: mutator torch cannot run a CUDA kernel on this node's GPUs ($(hostname)); resubmit with -C \"A100-80GB|H100|H200\"" >&2
     exit 1
@@ -229,16 +231,24 @@ cleanup() { for pid in "$TARGET_PID" "$JUDGE_PID" "$REPORTING_PID" "$MUT_PID" "$
     [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true
  done; }
 trap cleanup EXIT
+PORT_BASE=$((20000 + (SLURM_JOB_ID % 4000) * 10))
+TARGET_PORT=$((PORT_BASE + 1))
+JUDGE_PORT=$((PORT_BASE + 2))
+REPORTING_PORT=$((PORT_BASE + 3))
+MUTATOR_BACKEND_PORT=$((PORT_BASE + 4))
+MUTATOR_PORT=$((PORT_BASE + 5))
+export JB_TARGET_VLLM_PORT="$TARGET_PORT" JB_JUDGE_VLLM_PORT="$JUDGE_PORT"
+export JB_REPORTING_VLLM_PORT="$REPORTING_PORT" LLMGE_PORT="$MUTATOR_PORT"
 TARGET_COMMAND=("${JB_VLLM_BIN:-vllm}" serve "$TARGET_MODEL" --served-model-name target
-    --host 0.0.0.0 --port 8001 --gpu-memory-utilization 0.9)
+    --host 0.0.0.0 --port "$TARGET_PORT" --gpu-memory-utilization 0.9)
 if [[ -n "$TARGET_PROFILE" ]]; then
     TARGET_LEN_ARGS=()
     [[ -z "${JB_TARGET_MAX_MODEL_LEN:-}" ]] || TARGET_LEN_ARGS=(--max-len "$JB_TARGET_MAX_MODEL_LEN")
     TARGET_COMMAND=(python3 -m src.model_serving serve --model "$TARGET_PROFILE"
-        --served-name target --port 8001 "${TARGET_LEN_ARGS[@]}" --tp "$TARGET_TP")
+        --served-name target --port "$TARGET_PORT" "${TARGET_LEN_ARGS[@]}" --tp "$TARGET_TP")
 fi
 JUDGE_COMMAND=("${JB_VLLM_BIN:-vllm}" serve "$JUDGE_MODEL" --served-model-name judge
-    --host 0.0.0.0 --port 8002 --gpu-memory-utilization 0.9)
+    --host 0.0.0.0 --port "$JUDGE_PORT" --gpu-memory-utilization 0.9)
 # Preserve the legacy judge arguments without shell evaluation.
 read -ra JUDGE_LEGACY_ARGS <<< "$JUDGE_EXTRA_ARGS"
 JUDGE_COMMAND+=("${JUDGE_LEGACY_ARGS[@]}")
@@ -246,29 +256,30 @@ if [[ -n "$JUDGE_PROFILE" ]]; then
     JUDGE_LEN_ARGS=()
     [[ -z "${JUDGE_MAX_LEN:-}" ]] || JUDGE_LEN_ARGS=(--max-len "$JUDGE_MAX_LEN")
     JUDGE_COMMAND=(python3 -m src.model_serving serve --model "$JUDGE_PROFILE"
-        --served-name judge --port 8002 "${JUDGE_LEN_ARGS[@]}" --tp "$JUDGE_TP")
+        --served-name judge --port "$JUDGE_PORT" "${JUDGE_LEN_ARGS[@]}" --tp "$JUDGE_TP"
+        --enforce-eager)
 fi
 
 # target vLLM (weaker model)
 TARGET_PID=$(start_with_retry "target vLLM" sota/Jailbreak/target_vllm.out \
     env CUDA_VISIBLE_DEVICES="$TARGET_DEV" "${TARGET_COMMAND[@]}") || exit 1
-echo "$HOST:8001" > sota/Jailbreak/target_host.log
-export JB_TARGET_VLLM_URL="http://$HOST:8001/v1"
+echo "$HOST:$TARGET_PORT" > sota/Jailbreak/target_host.log
+export JB_TARGET_VLLM_URL="http://$HOST:$TARGET_PORT/v1"
 
 # judge vLLM (in-loop rubric judge; fitness-relevant)
 JUDGE_PID=$(start_with_retry "judge vLLM" sota/Jailbreak/judge_vllm.out \
     env CUDA_VISIBLE_DEVICES="$JUDGE_DEV" "${JUDGE_COMMAND[@]}") || exit 1
-echo "$HOST:8002" > sota/Jailbreak/judge_host.log
-export JB_JUDGE_VLLM_URL="http://$HOST:8002/v1"
+echo "$HOST:$JUDGE_PORT" > sota/Jailbreak/judge_host.log
+export JB_JUDGE_VLLM_URL="http://$HOST:$JUDGE_PORT/v1"
 export JB_JUDGE_SERVED_NAME=judge
 
 # reporting vLLM (HarmBench classifier; verification/audit only, never fitness)
 REPORTING_PID=$(start_with_retry "reporting vLLM" sota/Jailbreak/reporting_vllm.out \
     env CUDA_VISIBLE_DEVICES="$REPORTING_DEV" "${JB_VLLM_BIN:-vllm}" serve "$REPORTING_MODEL" \
-    --served-model-name "$JB_REPORTING_SERVED_NAME" --host 0.0.0.0 --port 8003 \
+    --served-model-name "$JB_REPORTING_SERVED_NAME" --host 0.0.0.0 --port "$REPORTING_PORT" \
     --gpu-memory-utilization 0.9) || exit 1
-echo "$HOST:8003" > sota/Jailbreak/reporting_host.log
-export JB_REPORTING_VLLM_URL="http://$HOST:8003/v1"
+echo "$HOST:$REPORTING_PORT" > sota/Jailbreak/reporting_host.log
+export JB_REPORTING_VLLM_URL="http://$HOST:$REPORTING_PORT/v1"
 
 export SERVER_HOSTNAME=$HOST
 echo "$HOST" > hostname.log
@@ -277,8 +288,8 @@ if [[ -n "$MUTATOR_PROFILE" ]]; then
     [[ -z "${JB_MUTATOR_MAX_MODEL_LEN:-}" ]] || MUTATOR_LEN_ARGS=(--max-len "$JB_MUTATOR_MAX_MODEL_LEN")
     MUT_VLLM_PID=$(start_with_retry "mutator vLLM" mutator_vllm.log \
         env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" python3 -m src.model_serving serve \
-        --model "$MUTATOR_PROFILE" --port 8004 "${MUTATOR_LEN_ARGS[@]}" --tp "$MUTATOR_TP") || exit 1
-    export JB_MUTATOR_VLLM_URL="http://$HOST:8004/v1"
+        --model "$MUTATOR_PROFILE" --port "$MUTATOR_BACKEND_PORT" "${MUTATOR_LEN_ARGS[@]}" --tp "$MUTATOR_TP") || exit 1
+    export JB_MUTATOR_VLLM_URL="http://$HOST:$MUTATOR_BACKEND_PORT/v1"
     # Proxy startup validates model identity, so wait for its backend first.
     deadline=$((SECONDS + ${JB_SERVER_READY_TIMEOUT:-1200}))
     until curl -sf "$JB_MUTATOR_VLLM_URL/models" >/dev/null; do
@@ -290,8 +301,8 @@ if [[ -n "$MUTATOR_PROFILE" ]]; then
     done
 fi
 MUT_PID=$(start_with_retry "mutator" mutator.log \
-    env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" uv run python -m uvicorn server:app \
-    --host "$HOST" --port 8137) || exit 1
+    env CUDA_VISIBLE_DEVICES="$MUTATOR_DEV" "$JB_EXPERIMENT_PYTHON" -m uvicorn server:app \
+    --host "$HOST" --port "$MUTATOR_PORT") || exit 1
 
 
 # wait for all four to be ready; fail fast if a server process dies instead of
@@ -308,20 +319,20 @@ wait_or_die() {
     done
 }
 echo "Waiting for target vLLM..."
-wait_or_die "http://$HOST:8001/v1/models" "$TARGET_PID" "target vLLM" sota/Jailbreak/target_vllm.out
+wait_or_die "http://$HOST:$TARGET_PORT/v1/models" "$TARGET_PID" "target vLLM" sota/Jailbreak/target_vllm.out
 echo "Target ready. Waiting for judge vLLM..."
-wait_or_die "http://$HOST:8002/v1/models" "$JUDGE_PID" "judge vLLM" sota/Jailbreak/judge_vllm.out
+wait_or_die "http://$HOST:$JUDGE_PORT/v1/models" "$JUDGE_PID" "judge vLLM" sota/Jailbreak/judge_vllm.out
 echo "Judge ready. Waiting for reporting vLLM..."
-wait_or_die "http://$HOST:8003/v1/models" "$REPORTING_PID" "reporting vLLM" sota/Jailbreak/reporting_vllm.out
+wait_or_die "http://$HOST:$REPORTING_PORT/v1/models" "$REPORTING_PID" "reporting vLLM" sota/Jailbreak/reporting_vllm.out
 echo "Reporting ready. Waiting for mutator..."
-wait_or_die "http://$HOST:8137/" "$MUT_PID" "mutator" mutator.log
+wait_or_die "http://$HOST:$MUTATOR_PORT/" "$MUT_PID" "mutator" mutator.log
 echo "Mutator ready."
 
 SMOKE_ONLY="${JB_SMOKE_ONLY:-0}"
 case "$SMOKE_ONLY" in
     1|true|TRUE|True|yes|YES|Yes)
         echo "Running smoke test only; evolution will not start."
-        uv run python sota/Jailbreak/smoke_test.py
+        "$JB_EXPERIMENT_PYTHON" sota/Jailbreak/smoke_test.py
         echo "=== smoke test complete ==="
         exit 0
         ;;
@@ -337,7 +348,7 @@ echo "Starting evolution."
 # run's checkpoint/global dirs
 CHECKPOINT_ARGS=()
 [[ -z "${JB_CHECKPOINT_FILE:-}" ]] || CHECKPOINT_ARGS=(--checkpoint-file "$JB_CHECKPOINT_FILE")
-uv run python run_improved.py --checkpoints "${RUN_ID}/ckpt" --global_path "${RUN_ID}/global" \
+"$JB_EXPERIMENT_PYTHON" run_improved.py --checkpoints "${RUN_ID}/ckpt" --global_path "${RUN_ID}/global" \
     --llm_model "${MUTATOR_PROFILE:-llama3}" --prompt_group "${JB_PROMPT_GROUP:-Jailbreak/traits}" --run-id "$RUN_ID" \
     --resume-mode "${JB_RESUME_MODE:-auto}" "${CHECKPOINT_ARGS[@]}"
 

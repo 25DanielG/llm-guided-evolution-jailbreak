@@ -57,7 +57,7 @@
       "status": "configured",
       "reasoning": true,
       "reasoning_effort_parameter": "reasoning_effort",
-      "vllm_args": [],
+      "vllm_args": ["--kv-cache-memory-bytes", "8589934592"],
       "backend": "vllm",
       "max_model_len": 4096,
       "max_num_seqs": 8
